@@ -360,6 +360,14 @@
         { x: 820, w: 230, h: 52, lighthouse: false },
         { x: 1320, w: 170, h: 78, lighthouse: false },
       ];
+      // Ambient hollow bubble streams rising from sunken hull vents
+      this.ambientBubbles = Array.from({ length: 28 }, (_, i) => ({
+        x: (i * 53 + rand(-18, 18)) % W,
+        y: rand(HUD_H + 10, DECK_Y - 10),
+        r: rand(2.2, 6.2),
+        spd: rand(26, 62),
+        wobble: rand(0, Math.PI * 2),
+      }));
 
       this.resetRun(true);
       this.setupDpr();
@@ -1294,30 +1302,37 @@
         ctx.translate(rand(-this.shake, this.shake), rand(-this.shake, this.shake));
       }
 
-      // 1. Sky & Celestial Body
+      // 1. Deep Ocean Gradient Backdrop & Surface Refraction
       this.drawSky(ctx, pal);
 
-      // 2. Distant Islands & Lighthouses
+      // 2. Distant Seabed Ridges, Sunken Wreck Ribs & Kelp Forest
       this.drawIslands(ctx, pal);
 
-      // 3. Barometric Front Columns (behind ship)
+      // 3. Sunken Ship Interior Walls, Portholes, Chains & Hanging Lanterns
+      this.drawSunkenShipWalls(ctx, pal);
+
+      // 4. Hydro-Current Updraft/Downdraft Front Columns
       this.drawFronts(ctx);
 
-      // 4. Ocean Back & Mid Layers
-      this.drawWaveLayer(ctx, 0, pal.seaFar, pal.foam, 0.35);
-      this.drawWaveLayer(ctx, 1, pal.seaMid, pal.foam, 0.55);
+      // 5. Submerged Silt & Mid-Water Ridge Layers
+      this.drawWaveLayer(ctx, 0, pal.seaFar, pal.foam, 0.3);
+      this.drawWaveLayer(ctx, 1, pal.seaMid, pal.foam, 0.45);
 
-      // 5. Pickups & Hazards
+      // 6. Pickups & Hazards
       this.drawPickups(ctx);
       this.drawHazards(ctx);
 
-      // 6. The Galleon
+      // 7. The Galleon
       this.drawGalleon(ctx);
 
-      // 7. Foreground Wave Layer
-      this.drawWaveLayer(ctx, 2, pal.seaNear, pal.foam, 0.8);
+      // 8. Foreground Wave / Seabed Ridge + Platformer Deck Ledges
+      this.drawWaveLayer(ctx, 2, pal.seaNear, pal.foam, 0.72);
+      this.drawPlatformerLedges(ctx, pal);
 
-      // 8. Particles & Floating Text
+      // 9. Atmospheric Underwater Lighting (God-rays, Caustics, Bubbles, Vignette)
+      this.drawUnderwaterLighting(ctx, pal);
+
+      // 10. Particles & Floating Text
       this.drawParticles(ctx);
 
       // Lightning flash overlay
@@ -1341,121 +1356,481 @@
     }
 
     drawSky(ctx, pal) {
-      // Deep underwater vertical gradient (dark blue → teal → glowing aqua near upper water)
+      // Rich multi-stop underwater ocean gradient (bright aqua surface → teal mid → abyssal blue floor)
       const grad = ctx.createLinearGradient(0, HUD_H, 0, DECK_Y);
       grad.addColorStop(0, pal.skyBot);
-      grad.addColorStop(0.45, pal.skyMid);
-      grad.addColorStop(1, pal.skyTop);
+      grad.addColorStop(0.28, pal.skyMid);
+      grad.addColorStop(0.68, pal.skyTop);
+      grad.addColorStop(1, "#020e1c");
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, DECK_Y);
 
-      // Diagonal caustic light shafts piercing from the surface above
-      ctx.save();
-      for (let i = 0; i < 6; i++) {
-        const rx = 120 + i * 215 + Math.sin(this.time * 0.45 + i * 1.4) * 32;
-        const rw = 68 + (i % 3) * 26;
-        const rg = ctx.createLinearGradient(rx, HUD_H, rx - 110, DECK_Y);
-        rg.addColorStop(0, "rgba(114, 246, 236, 0.16)");
-        rg.addColorStop(0.55, "rgba(35, 168, 178, 0.05)");
-        rg.addColorStop(1, "rgba(35, 168, 178, 0)");
-        ctx.fillStyle = rg;
-        ctx.beginPath();
-        ctx.moveTo(rx, HUD_H);
-        ctx.lineTo(rx + rw, HUD_H);
-        ctx.lineTo(rx + rw - 140, DECK_Y);
-        ctx.lineTo(rx - 140, DECK_Y);
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.restore();
-
-      // Surface moon/sun refraction shimmer
-      const sx = W * 0.72;
-      const sy = HUD_H + 10;
-      const halo = ctx.createRadialGradient(sx, sy, 18, sx, sy, 230);
+      // Luminous surface refraction window overhead
+      const sx = W * 0.62 + Math.sin(this.time * 0.25) * 40;
+      const sy = HUD_H - 18;
+      const halo = ctx.createRadialGradient(sx, sy, 24, sx, sy, 420);
       halo.addColorStop(0, pal.sunGlow);
-      halo.addColorStop(1, "rgba(25, 145, 155, 0)");
+      halo.addColorStop(0.45, "rgba(42, 198, 198, 0.14)");
+      halo.addColorStop(1, "rgba(6, 36, 56, 0)");
       ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(sx, sy, 230, 0, Math.PI * 2);
+      ctx.ellipse(sx, sy + 20, 460, 210, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Bioluminescent drifting plankton motes
-      for (const s of this.stars) {
-        const a = (0.28 + 0.55 * pal.stars) * (0.4 + 0.6 * Math.sin(this.time * 2.1 + s.twinkle));
-        ctx.fillStyle = `rgba(114, 246, 236, ${a.toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc((s.x - this.time * 8 + W * 4) % W, s.y + Math.sin(this.time + s.twinkle) * 6, s.r, 0, Math.PI * 2);
-        ctx.fill();
+      // Secondary cooler teal backlight on left side for balanced platformer depth
+      const leftGlow = ctx.createRadialGradient(W * 0.2, HUD_H + 55, 10, W * 0.2, HUD_H + 55, 290);
+      leftGlow.addColorStop(0, "rgba(72, 232, 224, 0.16)");
+      leftGlow.addColorStop(1, "rgba(6, 36, 56, 0)");
+      ctx.fillStyle = leftGlow;
+      ctx.fillRect(0, HUD_H, W * 0.55, DECK_Y - HUD_H);
+
+      // Rippling water-surface shimmer line just beneath the HUD bar
+      ctx.save();
+      ctx.strokeStyle = "rgba(168, 255, 248, 0.28)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 20) {
+        const y = HUD_H + 9 + Math.sin(x * 0.018 + this.time * 2.2) * 3.5 + Math.cos(x * 0.031 - this.time * 1.4) * 2;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
       }
+      ctx.stroke();
+      ctx.restore();
 
       // Soft underwater silt clouds / mist banks
       ctx.fillStyle = pal.cloudColor;
       for (const c of this.clouds) {
         ctx.beginPath();
-        ctx.ellipse(c.x, c.y, c.w * 0.44, c.h * 0.36, 0, 0, Math.PI * 2);
-        ctx.ellipse(c.x - c.w * 0.28, c.y + 6, c.w * 0.28, c.h * 0.26, 0, 0, Math.PI * 2);
-        ctx.ellipse(c.x + c.w * 0.28, c.y + 5, c.w * 0.3, c.h * 0.28, 0, 0, Math.PI * 2);
+        ctx.ellipse(c.x, c.y, c.w * 0.46, c.h * 0.34, 0, 0, Math.PI * 2);
+        ctx.ellipse(c.x - c.w * 0.28, c.y + 6, c.w * 0.28, c.h * 0.24, 0, 0, Math.PI * 2);
+        ctx.ellipse(c.x + c.w * 0.28, c.y + 5, c.w * 0.32, c.h * 0.26, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Subtle bioluminescent plankton motes suspended in the ocean
+      for (const s of this.stars) {
+        const a = (0.22 + 0.52 * pal.stars) * (0.4 + 0.6 * Math.sin(this.time * 2.1 + s.twinkle));
+        ctx.fillStyle = `rgba(136, 252, 244, ${a.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(
+          (s.x - this.time * 10 + W * 8) % W,
+          s.y + Math.sin(this.time * 1.1 + s.twinkle) * 7,
+          s.r,
+          0,
+          Math.PI * 2
+        );
         ctx.fill();
       }
     }
 
     drawIslands(ctx, pal) {
-      // Distant sunken galleon wrecks, sea mounts & swaying kelp silhouettes
+      // Distant abyssal seabed ridges, sunken ship rib-cages & swaying kelp forests
       ctx.save();
       for (const isl of this.islands) {
-        const y = SEA_BASE_Y - 6;
-        ctx.fillStyle = pal.storm > 0.5 ? "#062030" : "#092f40";
+        const y = SEA_BASE_Y - 2;
+        const ridgeGrad = ctx.createLinearGradient(0, y - isl.h, 0, y + 40);
+        ridgeGrad.addColorStop(0, pal.storm > 0.5 ? "#08293b" : "#0b3b4e");
+        ridgeGrad.addColorStop(1, "#031522");
+        ctx.fillStyle = ridgeGrad;
         ctx.beginPath();
-        ctx.moveTo(isl.x, y + 12);
-        ctx.quadraticCurveTo(isl.x + isl.w * 0.3, y - isl.h * 0.92, isl.x + isl.w * 0.56, y - isl.h * 0.65);
-        ctx.quadraticCurveTo(isl.x + isl.w * 0.8, y - isl.h * 0.86, isl.x + isl.w, y + 12);
+        ctx.moveTo(isl.x, y + 40);
+        ctx.quadraticCurveTo(isl.x + isl.w * 0.3, y - isl.h * 0.92, isl.x + isl.w * 0.56, y - isl.h * 0.62);
+        ctx.quadraticCurveTo(isl.x + isl.w * 0.8, y - isl.h * 0.88, isl.x + isl.w, y + 40);
         ctx.closePath();
         ctx.fill();
 
-        // Swaying kelp fronds along ridge
-        ctx.strokeStyle = "rgba(25, 138, 146, 0.45)";
-        ctx.lineWidth = 3;
+        // Atmospheric rim highlight along upper seabed ridge
+        ctx.strokeStyle = "rgba(88, 224, 220, 0.16)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(isl.x, y + 40);
+        ctx.quadraticCurveTo(isl.x + isl.w * 0.3, y - isl.h * 0.92, isl.x + isl.w * 0.56, y - isl.h * 0.62);
+        ctx.quadraticCurveTo(isl.x + isl.w * 0.8, y - isl.h * 0.88, isl.x + isl.w, y + 40);
+        ctx.stroke();
+
+        // Tall swaying kelp silhouettes behind the ship walls
+        ctx.strokeStyle = "rgba(18, 128, 134, 0.42)";
+        ctx.lineWidth = 3.5;
         ctx.lineCap = "round";
-        for (let k = 0; k < 3; k++) {
-          const kx = isl.x + 28 + k * 42;
-          const sway = Math.sin(this.time * 1.8 + k + isl.x * 0.01) * 10;
+        for (let k = 0; k < 4; k++) {
+          const kx = isl.x + 22 + k * 38;
+          const sway = Math.sin(this.time * 1.6 + k * 0.9 + isl.x * 0.01) * 11;
+          const kh = 54 + (k % 2) * 32;
           ctx.beginPath();
-          ctx.moveTo(kx, y + 4);
-          ctx.quadraticCurveTo(kx + sway, y - 34, kx - sway * 0.6, y - 66);
+          ctx.moveTo(kx, y + 10);
+          ctx.quadraticCurveTo(kx + sway, y - kh * 0.5, kx - sway * 0.65, y - kh);
           ctx.stroke();
         }
 
-        // Sunken Galleon Mast & Glowing Beacon Silhouette
+        // Distant sunken galleon wreck with curved ribs & aqua lantern glow
         if (isl.lighthouse) {
-          const lx = isl.x + isl.w * 0.48;
-          const ly = y - isl.h * 0.6;
+          const lx = isl.x + isl.w * 0.5;
+          const ly = y - isl.h * 0.54;
           ctx.save();
           ctx.translate(lx, ly);
-          ctx.rotate(-0.18);
-          // Tilted broken wreck hull
-          ctx.fillStyle = "#082738";
+          ctx.rotate(-0.15);
+          ctx.fillStyle = "#062030";
           ctx.beginPath();
-          ctx.moveTo(-42, -4);
-          ctx.lineTo(38, -8);
-          ctx.lineTo(28, 18);
-          ctx.lineTo(-32, 18);
+          ctx.moveTo(-48, -6);
+          ctx.lineTo(44, -10);
+          ctx.lineTo(32, 22);
+          ctx.lineTo(-36, 22);
           ctx.closePath();
           ctx.fill();
           // Broken mast & cross-yard
-          ctx.fillRect(-3, -58, 6, 56);
-          ctx.fillRect(-20, -38, 40, 4);
-          // Eerie aqua lantern glow inside the sunken wreck
-          const pulse = 0.55 + 0.45 * Math.sin(this.time * 2.6 + lx * 0.01);
+          ctx.fillRect(-3, -64, 6, 60);
+          ctx.fillRect(-22, -42, 44, 4);
+          // Arching exposed hull ribs
+          ctx.strokeStyle = "rgba(16, 76, 94, 0.65)";
+          ctx.lineWidth = 3;
+          for (let rx = -28; rx <= 28; rx += 14) {
+            ctx.beginPath();
+            ctx.moveTo(rx, 0);
+            ctx.quadraticCurveTo(rx + 4, -22, rx - 3, -30);
+            ctx.stroke();
+          }
+          // Glowing aqua portholes inside the far wreck
+          const pulse = 0.5 + 0.5 * Math.sin(this.time * 2.4 + lx * 0.01);
           ctx.fillStyle = `rgba(114, 246, 236, ${pulse})`;
           ctx.beginPath();
-          ctx.arc(14, 4, 4, 0, Math.PI * 2);
-          ctx.arc(-8, 5, 3.2, 0, Math.PI * 2);
+          ctx.arc(16, 4, 4, 0, Math.PI * 2);
+          ctx.arc(-6, 5, 3.4, 0, Math.PI * 2);
+          ctx.arc(-22, 6, 3, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
         }
       }
       ctx.restore();
+    }
+
+    drawSunkenShipWalls(ctx, pal) {
+      // Parallax sunken galleon interior wall bays (weathered planks, arched ribs, portholes, chains & lanterns)
+      const bayW = 256;
+      const scroll = (this.worldScroll * 0.24) % bayW;
+      const startBay = Math.floor((this.worldScroll * 0.24) / bayW) - 1;
+      const wallTop = HUD_H;
+      const wallBot = DECK_Y - 12;
+
+      ctx.save();
+
+      // Subtle continuous back-wall transom shadow strip along upper ceiling & lower hull sill
+      const topShadow = ctx.createLinearGradient(0, wallTop, 0, wallTop + 56);
+      topShadow.addColorStop(0, "rgba(2, 14, 24, 0.88)");
+      topShadow.addColorStop(1, "rgba(2, 14, 24, 0)");
+      ctx.fillStyle = topShadow;
+      ctx.fillRect(0, wallTop, W, 56);
+
+      const bayCount = Math.ceil(W / bayW) + 3;
+      for (let i = 0; i < bayCount; i++) {
+        const bayIndex = startBay + i;
+        const bx = i * bayW - scroll;
+        const hasBreach = Math.abs(bayIndex) % 3 === 1; // Open ceiling breach lets ocean light pour in!
+
+        // 1. Recessed translucent timber plank backing panels (lower half & outer ribs so ocean stays vivid!)
+        if (!hasBreach) {
+          const panelGrad = ctx.createLinearGradient(bx, wallTop + 20, bx, wallBot);
+          panelGrad.addColorStop(0, "rgba(5, 28, 42, 0.62)");
+          panelGrad.addColorStop(0.55, "rgba(6, 32, 46, 0.34)");
+          panelGrad.addColorStop(1, "rgba(3, 18, 28, 0.72)");
+          ctx.fillStyle = panelGrad;
+          ctx.fillRect(bx + 18, wallTop, bayW - 36, 92);
+
+          // Horizontal weathered plank seams along upper bulkhead
+          ctx.strokeStyle = "rgba(32, 134, 144, 0.16)";
+          ctx.lineWidth = 1.2;
+          for (let py = wallTop + 18; py < wallTop + 92; py += 18) {
+            ctx.beginPath();
+            ctx.moveTo(bx + 18, py);
+            ctx.lineTo(bx + bayW - 18, py);
+            ctx.stroke();
+          }
+
+          // Arched ship porthole / gallery window centered in the upper bulkhead
+          const px = bx + bayW * 0.5;
+          const py = wallTop + 48;
+          ctx.fillStyle = "rgba(86, 232, 226, 0.18)";
+          ctx.beginPath();
+          ctx.arc(px, py, 20, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#16626f";
+          ctx.lineWidth = 4;
+          ctx.stroke();
+          ctx.strokeStyle = "rgba(114, 246, 236, 0.36)";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(px, py, 16, 0, Math.PI * 2);
+          ctx.stroke();
+          // Cross mullions inside porthole
+          ctx.strokeStyle = "rgba(6, 34, 48, 0.8)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(px - 18, py); ctx.lineTo(px + 18, py);
+          ctx.moveTo(px, py - 18); ctx.lineTo(px, py + 18);
+          ctx.stroke();
+        } else {
+          // Broken ceiling gap jagged planks framing an open skylight breach
+          ctx.fillStyle = "#041c2c";
+          ctx.beginPath();
+          ctx.moveTo(bx + 18, wallTop);
+          ctx.lineTo(bx + 68, wallTop);
+          ctx.lineTo(bx + 54, wallTop + 34);
+          ctx.lineTo(bx + 18, wallTop + 42);
+          ctx.closePath();
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(bx + bayW - 18, wallTop);
+          ctx.lineTo(bx + bayW - 74, wallTop);
+          ctx.lineTo(bx + bayW - 56, wallTop + 28);
+          ctx.lineTo(bx + bayW - 18, wallTop + 48);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // 2. Massive Curved Sunken-Ship Rib / Timber Pillar (with soft atmospheric contrast)
+        const pillarGrad = ctx.createLinearGradient(bx, 0, bx + 34, 0);
+        pillarGrad.addColorStop(0, "rgba(3, 16, 26, 0.86)");
+        pillarGrad.addColorStop(0.5, "rgba(9, 46, 62, 0.72)");
+        pillarGrad.addColorStop(1, "rgba(4, 22, 34, 0.84)");
+        ctx.fillStyle = pillarGrad;
+        ctx.beginPath();
+        ctx.moveTo(bx, wallTop);
+        ctx.lineTo(bx + 32, wallTop);
+        ctx.quadraticCurveTo(bx + 20, (wallTop + wallBot) * 0.5, bx + 38, wallBot);
+        ctx.lineTo(bx - 6, wallBot);
+        ctx.quadraticCurveTo(bx - 4, (wallTop + wallBot) * 0.5, bx, wallTop);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp subtle aqua edge rim-light on rib facing the water light
+        ctx.strokeStyle = pal.storm > 0.5 ? "rgba(72, 212, 214, 0.24)" : "rgba(114, 246, 236, 0.3)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(bx + 32, wallTop);
+        ctx.quadraticCurveTo(bx + 20, (wallTop + wallBot) * 0.5, bx + 38, wallBot);
+        ctx.stroke();
+
+        // Verdigris iron collar straps & rivets across each rib
+        for (const sy of [wallTop + 68, wallTop + 185, wallTop + 310]) {
+          ctx.fillStyle = "rgba(18, 92, 102, 0.65)";
+          ctx.fillRect(bx + 1, sy, 28, 8);
+          ctx.fillStyle = "rgba(128, 248, 242, 0.48)";
+          ctx.beginPath();
+          ctx.arc(bx + 7, sy + 4, 1.8, 0, Math.PI * 2);
+          ctx.arc(bx + 23, sy + 4, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Curved knee-braces supporting ceiling beams (classic wooden galleon arch)
+        ctx.fillStyle = "rgba(5, 28, 42, 0.72)";
+        ctx.beginPath();
+        ctx.moveTo(bx + 30, wallTop);
+        ctx.lineTo(bx + 88, wallTop);
+        ctx.quadraticCurveTo(bx + 44, wallTop + 16, bx + 28, wallTop + 64);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(bx + 2, wallTop);
+        ctx.lineTo(bx - 52, wallTop);
+        ctx.quadraticCurveTo(bx - 12, wallTop + 14, bx, wallTop + 58);
+        ctx.closePath();
+        ctx.fill();
+
+        // 3. Lower Wall Timber Plank Wainscot behind wave trough
+        const lowWallY = SEA_BASE_Y + 4;
+        ctx.fillStyle = "rgba(4, 24, 38, 0.48)";
+        ctx.fillRect(bx + 24, lowWallY, bayW - 44, wallBot - lowWallY);
+        ctx.strokeStyle = "rgba(62, 198, 200, 0.14)";
+        ctx.lineWidth = 1;
+        for (let py = lowWallY + 14; py < wallBot; py += 16) {
+          ctx.beginPath();
+          ctx.moveTo(bx + 24, py);
+          ctx.lineTo(bx + bayW - 20, py);
+          ctx.stroke();
+        }
+
+        // 4. Hanging Swaying Anchor Chain (alternating bays)
+        if (Math.abs(bayIndex) % 2 === 0) {
+          const cx = bx + bayW * 0.74;
+          const sway = Math.sin(this.time * 1.15 + bayIndex) * 7;
+          ctx.strokeStyle = "rgba(18, 72, 86, 0.75)";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(cx, wallTop);
+          ctx.quadraticCurveTo(cx + sway, wallTop + 72, cx + sway * 1.6, wallTop + 132);
+          ctx.stroke();
+          // Chain links
+          ctx.strokeStyle = "rgba(96, 228, 224, 0.34)";
+          ctx.lineWidth = 1.5;
+          for (let l = 12; l < 130; l += 14) {
+            const t = l / 132;
+            const lx = cx + sway * (t * 1.5);
+            ctx.beginPath();
+            ctx.ellipse(lx, wallTop + l, 3.2, 5.2, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+
+        // 5. Swaying Sunken Deck Lantern casting soft aqua-gold underwater glow
+        if (Math.abs(bayIndex) % 2 === 1) {
+          const lx = bx + bayW * 0.5;
+          const sway = Math.sin(this.time * 1.4 + bayIndex * 1.7) * 5;
+          const ly = wallTop + 104;
+          // Hanging rope
+          ctx.strokeStyle = "rgba(16, 62, 76, 0.85)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(lx, wallTop);
+          ctx.lineTo(lx + sway, ly - 10);
+          ctx.stroke();
+          // Volumetric lantern light pool
+          const lGlow = ctx.createRadialGradient(lx + sway, ly, 4, lx + sway, ly, 92);
+          lGlow.addColorStop(0, "rgba(128, 255, 246, 0.42)");
+          lGlow.addColorStop(0.45, "rgba(38, 198, 198, 0.14)");
+          lGlow.addColorStop(1, "rgba(12, 82, 98, 0)");
+          ctx.fillStyle = lGlow;
+          ctx.beginPath();
+          ctx.arc(lx + sway, ly, 92, 0, Math.PI * 2);
+          ctx.fill();
+          // Lantern cage & bright core
+          ctx.fillStyle = "#0a3c4a";
+          roundRectPath(ctx, lx + sway - 7, ly - 10, 14, 20, 4);
+          ctx.fill();
+          ctx.strokeStyle = "#5eeae2";
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          ctx.fillStyle = "#d8fffc";
+          ctx.beginPath();
+          ctx.arc(lx + sway, ly, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    drawPlatformerLedges(ctx, pal) {
+      // Crisp, flat-topped foreground sunken-deck planks with aqua rim-light
+      // giving unmistakable platformer depth and structure along the lower stage!
+      const segW = 320;
+      const scroll = (this.worldScroll * 0.56) % segW;
+      const startSeg = Math.floor((this.worldScroll * 0.56) / segW) - 1;
+      const count = Math.ceil(W / segW) + 3;
+
+      ctx.save();
+      for (let i = 0; i < count; i++) {
+        const idx = startSeg + i;
+        const x = i * segW - scroll;
+        const ledgeW = 148 + (Math.abs(idx * 37) % 52);
+        const y = DECK_Y - 34 - (Math.abs(idx) % 2) * 20;
+
+        // Vertical timber pilings descending beneath the ledge
+        ctx.fillStyle = "#041b2a";
+        ctx.fillRect(x + 22, y + 14, 14, DECK_Y - y);
+        ctx.fillRect(x + ledgeW - 36, y + 14, 14, DECK_Y - y);
+
+        // Diagonal cross-brace truss
+        ctx.strokeStyle = "rgba(18, 86, 98, 0.58)";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(x + 30, y + 16);
+        ctx.lineTo(x + ledgeW - 30, DECK_Y - 6);
+        ctx.stroke();
+
+        // Main flat plank platform body
+        const pg = ctx.createLinearGradient(0, y, 0, y + 18);
+        pg.addColorStop(0, "#156474");
+        pg.addColorStop(0.35, "#0b3d4f");
+        pg.addColorStop(1, "#041b29");
+        ctx.fillStyle = pg;
+        roundRectPath(ctx, x + 8, y, ledgeW, 17, 4);
+        ctx.fill();
+
+        // Crisp glowing aqua top walkable rim-light (classic underwater platformer read!)
+        ctx.fillStyle = pal.storm > 0.5 ? "rgba(92, 232, 224, 0.72)" : "rgba(148, 255, 248, 0.82)";
+        ctx.fillRect(x + 12, y, ledgeW - 8, 3);
+
+        // Plank seam ticks & tiny glowing coral tuft on corner
+        ctx.strokeStyle = "rgba(3, 16, 26, 0.7)";
+        ctx.lineWidth = 1.6;
+        for (let sx = x + 38; sx < x + ledgeW - 6; sx += 30) {
+          ctx.beginPath();
+          ctx.moveTo(sx, y + 2);
+          ctx.lineTo(sx, y + 16);
+          ctx.stroke();
+        }
+
+        // Tiny glowing teal anemone / coral accent
+        ctx.fillStyle = idx % 2 === 0 ? "rgba(62, 236, 226, 0.72)" : "rgba(46, 198, 192, 0.65)";
+        ctx.beginPath();
+        ctx.arc(x + 26, y - 2, 4.5, Math.PI, 0);
+        ctx.arc(x + 33, y - 1, 3.5, Math.PI, 0);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    drawUnderwaterLighting(ctx, pal) {
+      ctx.save();
+
+      // 1. Volumetric Diagonal God-Rays piercing down through sunken hull breaches
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 5; i++) {
+        const rx = 140 + i * 255 + Math.sin(this.time * 0.42 + i * 1.5) * 38;
+        const rw = 64 + (i % 3) * 34;
+        const alpha = (pal.storm > 0.5 ? 0.08 : 0.14) + Math.sin(this.time * 0.9 + i) * 0.03;
+        const rg = ctx.createLinearGradient(rx, HUD_H, rx - 135, DECK_Y);
+        rg.addColorStop(0, `rgba(148, 255, 248, ${alpha.toFixed(3)})`);
+        rg.addColorStop(0.52, `rgba(42, 198, 204, ${(alpha * 0.4).toFixed(3)})`);
+        rg.addColorStop(1, "rgba(18, 118, 134, 0)");
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.moveTo(rx, HUD_H);
+        ctx.lineTo(rx + rw, HUD_H);
+        ctx.lineTo(rx + rw - 165, DECK_Y);
+        ctx.lineTo(rx - 165, DECK_Y);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 2. Dancing Aqua Water-Caustic Shimmer Ribbons near the seabed floor
+      ctx.strokeStyle = pal.storm > 0.5 ? "rgba(86, 232, 226, 0.18)" : "rgba(138, 255, 248, 0.24)";
+      ctx.lineWidth = 2.4;
+      for (let c = 0; c < 3; c++) {
+        const baseY = DECK_Y - 18 - c * 14;
+        ctx.beginPath();
+        for (let x = 0; x <= W; x += 28) {
+          const y = baseY + Math.sin(x * 0.015 + this.time * (1.6 + c * 0.4) + c * 2.1) * 6;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 3. Ambient Rising Hollow-Ring Bubble Columns from sunken ship cracks
+      ctx.save();
+      for (const b of this.ambientBubbles) {
+        const bx = (b.x - this.worldScroll * 0.08 + W * 20) % W + Math.sin(this.time * 2.2 + b.wobble) * 5;
+        const by = DECK_Y - (((DECK_Y - b.y) + this.time * b.spd) % (DECK_Y - HUD_H - 12));
+        const a = clamp((by - HUD_H) / 70, 0, 1) * 0.52;
+        ctx.strokeStyle = `rgba(166, 255, 250, ${a.toFixed(2)})`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(bx, by, b.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(218, 255, 252, ${(a * 0.55).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(bx - b.r * 0.3, by - b.r * 0.3, b.r * 0.26, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // 4. Soft Deep-Blue Framing Vignette so the illuminated center & hero pop crisply
+      const vig = ctx.createRadialGradient(W * 0.5, (HUD_H + DECK_Y) * 0.48, 280, W * 0.5, (HUD_H + DECK_Y) * 0.5, 760);
+      vig.addColorStop(0, "rgba(2, 12, 22, 0)");
+      vig.addColorStop(1, "rgba(2, 10, 20, 0.46)");
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, HUD_H, W, DECK_Y - HUD_H);
     }
 
     drawFronts(ctx) {
