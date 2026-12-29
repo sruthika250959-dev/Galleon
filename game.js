@@ -465,6 +465,8 @@
         jumpsUsed: 0,        // Prevents any continuous/double jumping while airborne
         facing: 1,           // 1 = right, -1 = left
         grounded: true,      // True only when resting on a solid surface
+        activePlatformId: null, // ID of wooden platform currently supporting player
+        dropThroughTimer: 0, // Brief grace timer when dropping down through a plank ledge
         pitch: 0,            // Dynamic tilt
         swimCycle: 0,        // Animated leg/arm phase
         pumpAnim: 0,
@@ -722,21 +724,51 @@
     }
 
     // -----------------------------------------------------------------
-    // Solid Platform Surfaces (Single Source of Truth for Physics & Draw)
+    // Solid Wooden Galleon Platforms (Single Source of Truth)
+    // 4 reachable tiers inside each 1080px scrolling ship section:
+    //   Tier 1 Cargo Deck:     DECK_Y - 82  (422)
+    //   Tier 2 Gun Deck Beam:  DECK_Y - 162 (342)
+    //   Tier 3 Rigging Walk:   DECK_Y - 242 (262)
+    //   Tier 4 Captain Bridge: DECK_Y - 318 (186)
+    // Step heights (76–82px) sit comfortably inside ~133px jump apex.
     // -----------------------------------------------------------------
     getSolidPlatforms() {
-      const segW = 320;
-      const scroll = (this.worldScroll * 0.56) % segW;
-      const startSeg = Math.floor((this.worldScroll * 0.56) / segW) - 1;
-      const count = Math.ceil(W / segW) + 3;
+      const chunkW = 1080;
+      const blueprint = [
+        { ox: 20,  w: 176, y: DECK_Y - 82,  tier: 1, style: "cargo" },
+        { ox: 215, w: 150, y: DECK_Y - 162, tier: 2, style: "beam" },
+        { ox: 392, w: 142, y: DECK_Y - 242, tier: 3, style: "catwalk" },
+        { ox: 425, w: 185, y: DECK_Y - 82,  tier: 1, style: "cargo" },
+        { ox: 565, w: 162, y: DECK_Y - 318, tier: 4, style: "bridge" },
+        { ox: 675, w: 148, y: DECK_Y - 162, tier: 2, style: "beam" },
+        { ox: 855, w: 170, y: DECK_Y - 242, tier: 3, style: "catwalk" },
+        { ox: 860, w: 168, y: DECK_Y - 82,  tier: 1, style: "cargo" },
+      ];
+
+      const scrollDist = this.worldScroll * 0.5;
+      const scrollMod = scrollDist % chunkW;
+      const startChunk = Math.floor(scrollDist / chunkW) - 1;
+      const chunkCount = Math.ceil(W / chunkW) + 3;
       const plats = [];
-      for (let i = 0; i < count; i++) {
-        const idx = startSeg + i;
-        const x = i * segW - scroll + 8;
-        const w = 156 + (Math.abs(idx * 37) % 54);
-        const tier = Math.abs(idx) % 2;
-        const y = tier === 0 ? DECK_Y - 96 : DECK_Y - 178;
-        plats.push({ idx, x, y, w, h: 17, tier });
+
+      for (let c = 0; c < chunkCount; c++) {
+        const chunkIdx = startChunk + c;
+        const baseX = c * chunkW - scrollMod;
+        for (let b = 0; b < blueprint.length; b++) {
+          const bp = blueprint[b];
+          const x = baseX + bp.ox;
+          if (x + bp.w < -40 || x > W + 40) continue;
+          plats.push({
+            id: chunkIdx * 16 + b,
+            idx: chunkIdx * 8 + b,
+            x,
+            y: bp.y,
+            w: bp.w,
+            h: 18,
+            tier: bp.tier,
+            style: bp.style,
+          });
+        }
       }
       return plats;
     }
@@ -1095,7 +1127,16 @@
       const prevBottom = p.y + p.height / 2;
 
       p.jumpBuffer = Math.max(0, p.jumpBuffer - dt);
+      p.dropThroughTimer = Math.max(0, p.dropThroughTimer - dt);
       p.coyoteTimer = wasGrounded ? 0.09 : Math.max(0, p.coyoteTimer - dt);
+
+      // Purposefully drop down through raised wooden platforms with S / ArrowDown
+      if (ventKey && wasGrounded && p.activePlatformId !== null) {
+        p.dropThroughTimer = 0.22;
+        p.grounded = false;
+        p.activePlatformId = null;
+        p.vy = Math.max(p.vy, 90);
+      }
 
       // Buffered jump fires ONLY when grounded (or brief coyote grace) & jumpsUsed === 0
       if (p.jumpBuffer > 0 && (wasGrounded || p.coyoteTimer > 0) && p.jumpsUsed === 0) {
@@ -1105,7 +1146,7 @@
       // Consistent natural gravity (slightly stronger on descent for crisp, weighty arcs)
       const grav = p.vy > 0 ? p.gravity * p.fallGravityMult : p.gravity;
       // Optional crisp fast-fall when actively pressing Down / Vent while airborne
-      const downAccel = !wasGrounded && ventKey ? 520 : 0;
+      const downAccel = !p.grounded && ventKey ? 520 : 0;
       p.vy += (grav + downAccel) * dt;
       // Clamp to realistic terminal fall speed
       p.vy = Math.min(p.vy, p.maxFallSpeed);
@@ -1118,28 +1159,39 @@
         if (p.vy < 0) p.vy = 0;
       }
 
-      // Resolve solid surface landings (raised wooden platforms + seabed deck floor)
+      // Accurate swept vertical collision against all solid wooden galleon platforms
       const nextBottom = p.y + p.height / 2;
       const footHalfW = p.width * 0.36;
       const footLeft = p.x - footHalfW;
       const footRight = p.x + footHalfW;
       let landedOnSolid = false;
+      let landedPlatform = null;
 
-      if (p.vy >= 0) {
+      if (p.vy >= 0 && p.dropThroughTimer <= 0) {
         const platforms = this.getSolidPlatforms();
         for (const plat of platforms) {
           const overlapsX = footRight > plat.x && footLeft < plat.x + plat.w;
-          // Swept landing check so fast falls never tunnel through solid platforms
-          if (overlapsX && prevBottom <= plat.y + 8 && nextBottom >= plat.y) {
-            if (!wasGrounded && p.vy > 180) {
-              this.spawnBurst(p.x, plat.y, "rgba(148, 255, 248, 0.72)", 6, 70);
+          // Swept top-edge check prevents tunneling during fast falls
+          const crossedTop = prevBottom <= plat.y + 8 && nextBottom >= plat.y;
+          if (overlapsX && crossedTop) {
+            // Choose the highest intersecting platform first
+            if (!landedPlatform || plat.y < landedPlatform.y) {
+              landedPlatform = plat;
             }
-            p.y = plat.y - p.height / 2;
-            p.vy = 0;
-            landedOnSolid = true;
-            break;
           }
         }
+      }
+
+      if (landedPlatform) {
+        if (!wasGrounded && p.vy > 180) {
+          this.spawnBurst(p.x, landedPlatform.y, "rgba(148, 255, 248, 0.78)", 7, 78);
+        }
+        p.y = landedPlatform.y - p.height / 2;
+        p.vy = 0;
+        landedOnSolid = true;
+        p.activePlatformId = landedPlatform.id;
+      } else {
+        p.activePlatformId = null;
       }
 
       // Solid seabed deck floor boundary (always catches the falling player)
@@ -1151,6 +1203,7 @@
         p.y = floorTop - p.height / 2;
         p.vy = 0;
         landedOnSolid = true;
+        p.activePlatformId = null;
       }
 
       p.grounded = landedOnSolid;
@@ -1368,7 +1421,9 @@
 
     spawnPickup() {
       const roll = Math.random();
-      const by = rand(HUD_H + 125, SEA_BASE_Y - 6);
+      // Place pickups right above the 4 wooden platform heights to reward climbing!
+      const tierHeights = [DECK_Y - 122, DECK_Y - 202, DECK_Y - 282, DECK_Y - 356];
+      const by = tierHeights[Math.floor(Math.random() * tierHeights.length)];
       if (roll < 0.72) {
         this.pickups.push({
           kind: "coin",
@@ -1844,61 +1899,138 @@
     }
 
     drawPlatformerLedges(ctx, pal) {
-      // Solid sunken-deck platforms drawn from the exact same physics array (getSolidPlatforms)
+      // Multi-height wooden sunken-galleon platforms drawn from getSolidPlatforms()
       const platforms = this.getSolidPlatforms();
+      const activeId = this.player.activePlatformId;
 
       ctx.save();
-      // Continuous solid seabed deck surface along DECK_Y - 12
-      ctx.fillStyle = "#062535";
+      // Continuous solid seabed oak deck along DECK_Y - 12
+      ctx.fillStyle = "#082936";
       ctx.fillRect(0, DECK_Y - 12, W, 14);
       ctx.fillStyle = pal.storm > 0.5 ? "rgba(82, 224, 218, 0.5)" : "rgba(128, 250, 242, 0.65)";
       ctx.fillRect(0, DECK_Y - 12, W, 3);
 
       for (const plat of platforms) {
-        const { idx, x, y, w, h } = plat;
+        const { id, idx, x, y, w, h, tier, style } = plat;
+        const standing = id === activeId;
 
-        // Vertical timber pilings descending beneath the solid ledge
-        ctx.fillStyle = "#041b2a";
-        ctx.fillRect(x + 14, y + h - 3, 14, DECK_Y - y);
-        ctx.fillRect(x + w - 28, y + h - 3, 14, DECK_Y - y);
+        // 1. Structural Supports tailored to platform height inside the sunken galleon
+        if (style === "cargo") {
+          // Vertical timber pilings + diagonal cross-brace resting on seabed deck
+          ctx.fillStyle = "#07212e";
+          ctx.fillRect(x + 14, y + h - 3, 13, DECK_Y - y);
+          ctx.fillRect(x + w - 27, y + h - 3, 13, DECK_Y - y);
+          ctx.strokeStyle = "rgba(18, 86, 98, 0.6)";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(x + 22, y + h - 1);
+          ctx.lineTo(x + w - 22, DECK_Y - 10);
+          ctx.stroke();
+        } else if (style === "beam") {
+          // Lower knee-brace wedges + slender side suspension ropes
+          ctx.strokeStyle = "rgba(42, 108, 114, 0.52)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(x + 16, y); ctx.lineTo(x + 16, HUD_H);
+          ctx.moveTo(x + w - 16, y); ctx.lineTo(x + w - 16, HUD_H);
+          ctx.stroke();
+          ctx.fillStyle = "#092a38";
+          ctx.beginPath();
+          ctx.moveTo(x + 12, y + h); ctx.lineTo(x + 36, y + h); ctx.lineTo(x + 12, y + h + 22);
+          ctx.closePath(); ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(x + w - 12, y + h); ctx.lineTo(x + w - 36, y + h); ctx.lineTo(x + w - 12, y + h + 22);
+          ctx.closePath(); ctx.fill();
+        } else {
+          // Suspended rigging catwalk & captain's bridge held by twin hemp/chain ropes
+          ctx.strokeStyle = style === "bridge" ? "rgba(148, 224, 218, 0.44)" : "rgba(56, 132, 136, 0.5)";
+          ctx.lineWidth = style === "bridge" ? 2.6 : 2;
+          ctx.beginPath();
+          ctx.moveTo(x + 18, y); ctx.lineTo(x + 18, HUD_H);
+          ctx.moveTo(x + w - 18, y); ctx.lineTo(x + w - 18, HUD_H);
+          ctx.stroke();
+        }
 
-        // Diagonal cross-brace truss
-        ctx.strokeStyle = "rgba(18, 86, 98, 0.58)";
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(x + 22, y + h - 1);
-        ctx.lineTo(x + w - 22, DECK_Y - 10);
-        ctx.stroke();
+        // Subtle underside drop shadow for clear figure-ground separation
+        ctx.fillStyle = "rgba(2, 10, 18, 0.48)";
+        roundRectPath(ctx, x + 3, y + h - 2, w - 4, 8, 4);
+        ctx.fill();
 
-        // Main flat solid plank platform body
+        // 2. Weathered Sunken-Oak Wooden Plank Body (warm-teal contrast against cool ocean)
         const pg = ctx.createLinearGradient(0, y, 0, y + h);
-        pg.addColorStop(0, "#197888");
-        pg.addColorStop(0.35, "#0d4658");
-        pg.addColorStop(1, "#041b29");
+        if (standing) {
+          pg.addColorStop(0, "#4c7d78");
+          pg.addColorStop(0.42, "#24545e");
+          pg.addColorStop(1, "#0b2836");
+        } else {
+          pg.addColorStop(0, tier >= 3 ? "#4b5c58" : "#3a5a5c");
+          pg.addColorStop(0.42, "#1c3d47");
+          pg.addColorStop(1, "#08202c");
+        }
         ctx.fillStyle = pg;
         roundRectPath(ctx, x, y, w, h, 4);
         ctx.fill();
 
-        // Crisp glowing aqua top walkable surface highlight
-        ctx.fillStyle = pal.storm > 0.5 ? "rgba(104, 238, 230, 0.85)" : "rgba(176, 255, 250, 0.95)";
-        ctx.fillRect(x + 4, y, w - 8, 3.5);
+        // Horizontal wood-grain highlight lines
+        ctx.strokeStyle = "rgba(168, 216, 212, 0.16)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x + 6, y + 7); ctx.lineTo(x + w - 6, y + 7);
+        ctx.moveTo(x + 10, y + 12); ctx.lineTo(x + w - 10, y + 12);
+        ctx.stroke();
 
-        // Plank seam ticks
-        ctx.strokeStyle = "rgba(3, 16, 26, 0.72)";
+        // Individual plank seam joints
+        ctx.strokeStyle = "rgba(3, 14, 22, 0.78)";
         ctx.lineWidth = 1.6;
-        for (let sx = x + 30; sx < x + w - 6; sx += 30) {
+        for (let sx = x + 30; sx < x + w - 8; sx += 30) {
           ctx.beginPath();
           ctx.moveTo(sx, y + 2);
           ctx.lineTo(sx, y + h - 1);
           ctx.stroke();
         }
 
-        // Tiny glowing teal anemone / coral accent
-        ctx.fillStyle = idx % 2 === 0 ? "rgba(62, 236, 226, 0.72)" : "rgba(46, 198, 192, 0.65)";
+        // Iron / verdigris end-cap brackets with glowing rivets
+        ctx.fillStyle = "#0e3e4a";
+        ctx.fillRect(x, y + 1, 9, h - 2);
+        ctx.fillRect(x + w - 9, y + 1, 9, h - 2);
+        ctx.fillStyle = standing ? "#c8fffb" : "#5be2da";
         ctx.beginPath();
-        ctx.arc(x + 18, y - 2, 4.5, Math.PI, 0);
-        ctx.arc(x + 25, y - 1, 3.5, Math.PI, 0);
+        ctx.arc(x + 4.5, y + h * 0.52, 1.8, 0, Math.PI * 2);
+        ctx.arc(x + w - 4.5, y + h * 0.52, 1.8, 0, Math.PI * 2);
         ctx.fill();
+
+        // Captain's Bridge ornate railing posts (visual landmark on Tier 4!)
+        if (style === "bridge") {
+          ctx.strokeStyle = "rgba(182, 232, 228, 0.42)";
+          ctx.lineWidth = 2;
+          for (let rx = x + 16; rx < x + w - 10; rx += 32) {
+            ctx.beginPath();
+            ctx.moveTo(rx, y);
+            ctx.lineTo(rx, y - 10);
+            ctx.stroke();
+          }
+          ctx.beginPath();
+          ctx.moveTo(x + 14, y - 10);
+          ctx.lineTo(x + w - 14, y - 10);
+          ctx.stroke();
+        }
+
+        // Crisp glowing aqua walkable top rim-light (brightens on exact diver contact!)
+        ctx.fillStyle = standing
+          ? "#d4fffc"
+          : pal.storm > 0.5
+          ? "rgba(104, 238, 230, 0.85)"
+          : "rgba(156, 255, 248, 0.9)";
+        ctx.fillRect(x + 4, y, w - 8, standing ? 4 : 3);
+
+        // Subtle coral/moss tuft accent on edge
+        if (idx % 2 === 0) {
+          ctx.fillStyle = "rgba(58, 228, 218, 0.65)";
+          ctx.beginPath();
+          ctx.arc(x + 18, y - 2, 4, Math.PI, 0);
+          ctx.arc(x + 24, y - 1, 3.2, Math.PI, 0);
+          ctx.fill();
+        }
       }
       ctx.restore();
     }
