@@ -447,7 +447,7 @@
       this.reliefMaxCooldown = 7.0;
       this.reliefFlash = 0;
 
-      // Player Diver Character (explicit position, dimensions, speed & gravity)
+      // Player Diver Character (explicit position, dimensions, speed, jump & gravity)
       this.player = {
         x: 340,             // Center X position in world
         y: SEA_BASE_Y - 56, // Center Y position in world
@@ -457,7 +457,10 @@
         vx: 0,              // Horizontal velocity (px/s)
         vy: 0,              // Vertical velocity (px/s)
         gravity: 620,       // Downward underwater gravity (px/s^2)
-        swimThrust: 1080,   // Upward thrust when pumping/swimming (px/s^2)
+        jumpStrength: -460, // Instant jump velocity impulse (px/s)
+        swimThrust: 1080,   // Continuous upward thrust when holding jump/pump (px/s^2)
+        coyoteTimer: 0,     // Forgiving jump grace window after leaving floor
+        jumpBuffer: 0,      // Forgiving jump input buffer before landing
         facing: 1,          // 1 = right, -1 = left
         grounded: false,    // Standing on sunken deck floor
         pitch: 0,           // Dynamic swim tilt
@@ -550,6 +553,11 @@
             this.startGame();
             return;
           }
+        }
+        // Trigger player jump on fresh Space or Up Arrow press during gameplay
+        if ((code === "Space" || code === "ArrowUp") && !e.repeat && this.state === STATE.PLAYING) {
+          this.player.jumpBuffer = 0.14;
+          this.tryJump();
         }
       });
 
@@ -701,6 +709,21 @@
         stars: lerp(p0.stars, p1.stars, t),
         storm: lerp(p0.stormIntensity, p1.stormIntensity, t),
       };
+    }
+
+    // -----------------------------------------------------------------
+    // Player Jump Action (Space / Up Arrow)
+    // -----------------------------------------------------------------
+    tryJump() {
+      const p = this.player;
+      if (p.grounded || p.coyoteTimer > 0) {
+        p.vy = p.jumpStrength;
+        p.grounded = false;
+        p.coyoteTimer = 0;
+        p.jumpBuffer = 0;
+        this.sound.playPump(performance.now());
+        this.spawnBurst(p.x, p.y + p.height * 0.48, "rgba(156, 255, 248, 0.85)", 9, 110);
+      }
     }
 
     // -----------------------------------------------------------------
@@ -876,7 +899,7 @@
       this.isPumping = pumpKey || (this.pointer.active && this.pointer.mode === "pump");
       this.isVenting = ventKey || (this.pointer.active && this.pointer.mode === "vent");
 
-      // Horizontal swim / walk velocity using player.speed
+      // Horizontal left/right movement using Arrow keys or A/D keys
       let moveDir = 0;
       if (leftKey) moveDir -= 1;
       if (rightKey) moveDir += 1;
@@ -884,12 +907,17 @@
         this.player.facing = moveDir;
       }
       const targetVx = moveDir * this.player.speed;
-      this.player.vx = lerp(this.player.vx, targetVx, clamp(dt * 11, 0, 1));
-      this.player.x = clamp(
-        this.player.x + this.player.vx * dt,
-        96 + this.player.width / 2,
-        W - 160 - this.player.width / 2
-      );
+      this.player.vx = lerp(this.player.vx, targetVx, clamp(dt * 12, 0, 1));
+      const minX = this.player.width / 2 + 10;
+      const maxX = W - this.player.width / 2 - 10;
+      this.player.x += this.player.vx * dt;
+      if (this.player.x <= minX) {
+        this.player.x = minX;
+        if (this.player.vx < 0) this.player.vx = 0;
+      } else if (this.player.x >= maxX) {
+        this.player.x = maxX;
+        if (this.player.vx > 0) this.player.vx = 0;
+      }
 
       // 2. Barometric Fronts & Target Sweet Spot
       const diffScale = 1 + Math.min(this.distance / 420, 1.15);
@@ -1028,32 +1056,40 @@
         this.addFloatingText(W / 2, 165, `LEAGUE ${this.league} REACHED!`, "#ffe08c", 30);
       }
 
-      // 5. Diver Player Physics (gravity + suit buoyancy from manometer PSI + swim thrust)
+      // 5. Diver Player Physics (gravity + jump buffer + suit buoyancy + swim thrust)
       const p = this.player;
+      p.jumpBuffer = Math.max(0, p.jumpBuffer - dt);
+      p.coyoteTimer = p.grounded ? 0.12 : Math.max(0, p.coyoteTimer - dt);
+
+      // Execute buffered jump as soon as grounded or within coyote window
+      if (p.jumpBuffer > 0 && (p.grounded || p.coyoteTimer > 0)) {
+        this.tryJump();
+      }
+
       // Downward underwater gravity
       let ay = p.gravity;
       // Manometer pressure provides natural upward buoyancy (balanced at ~56 PSI)
       ay -= (this.pressure / 100) * 1020;
-      // Direct player input overrides for crisp, responsive vertical platforming
+      // Continuous swim thrust while holding Space / Up / W
       if (this.isPumping) ay -= p.swimThrust * 0.48;
       if (this.isVenting) ay += p.swimThrust * 0.42;
 
       p.vy += ay * dt;
-      // Water drag keeps swimming fluid and controllable
-      p.vy *= Math.pow(0.11, dt);
-      p.vy = clamp(p.vy, -340, 340);
+      // Gentle underwater drag keeps jumps snappy and swimming controllable
+      p.vy *= Math.pow(p.vy < 0 ? 0.32 : 0.16, dt);
+      p.vy = clamp(p.vy, -480, 360);
       p.y += p.vy * dt;
 
-      // Ceiling & seabed floor boundaries
-      const topLimit = HUD_H + p.height / 2 + 16;
-      const floorY = DECK_Y - 18 - p.height / 2;
+      // Keep player strictly within top & bottom game screen boundaries
+      const topLimit = HUD_H + p.height / 2 + 10;
+      const floorY = DECK_Y - 12 - p.height / 2;
       if (p.y < topLimit) {
         p.y = topLimit;
         if (p.vy < 0) p.vy = 0;
       }
       if (p.y >= floorY) {
         if (!p.grounded && p.vy > 110) {
-          this.spawnBurst(p.x, DECK_Y - 22, "rgba(138, 248, 242, 0.72)", 6, 75);
+          this.spawnBurst(p.x, DECK_Y - 16, "rgba(138, 248, 242, 0.72)", 6, 75);
         }
         p.y = floorY;
         p.vy = 0;
