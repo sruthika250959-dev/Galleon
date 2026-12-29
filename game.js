@@ -360,14 +360,8 @@
         { x: 820, w: 230, h: 52, lighthouse: false },
         { x: 1320, w: 170, h: 78, lighthouse: false },
       ];
-      // Ambient hollow bubble streams rising from sunken hull vents
-      this.ambientBubbles = Array.from({ length: 28 }, (_, i) => ({
-        x: (i * 53 + rand(-18, 18)) % W,
-        y: rand(HUD_H + 10, DECK_Y - 10),
-        r: rand(2.2, 6.2),
-        spd: rand(26, 62),
-        wobble: rand(0, Math.PI * 2),
-      }));
+      // Multi-layer animated underwater bubbles (varied position, size, speed & sway)
+      this.ambientBubbles = Array.from({ length: 54 }, (_, i) => this.createBubble(true, i));
 
       this.resetRun(true);
       this.setupDpr();
@@ -1336,6 +1330,93 @@
       this.updateParticles(dt);
     }
 
+    // -----------------------------------------------------------------
+    // Animated Underwater Bubble System (Position, Size, Speed & Reset)
+    // -----------------------------------------------------------------
+    createBubble(randomY = false, index = 0) {
+      // Three depth layers for rich size, speed, and parallax variation
+      const roll = index > 0 ? (index % 10) / 10 : Math.random();
+      let layer, r, speed, swayAmp, swayFreq, alpha, driftFactor;
+      if (roll < 0.45) {
+        layer = "far";
+        r = rand(1.8, 3.6);
+        speed = rand(22, 44);
+        swayAmp = rand(3, 7);
+        swayFreq = rand(1.4, 2.3);
+        alpha = rand(0.28, 0.44);
+        driftFactor = 0.04;
+      } else if (roll < 0.82) {
+        layer = "mid";
+        r = rand(4.0, 7.2);
+        speed = rand(46, 86);
+        swayAmp = rand(6, 14);
+        swayFreq = rand(1.8, 2.9);
+        alpha = rand(0.42, 0.62);
+        driftFactor = 0.08;
+      } else {
+        layer = "near";
+        r = rand(7.5, 13.5);
+        speed = rand(76, 130);
+        swayAmp = rand(10, 22);
+        swayFreq = rand(2.1, 3.4);
+        alpha = rand(0.54, 0.76);
+        driftFactor = 0.14;
+      }
+
+      const baseX = rand(12, W - 12);
+      return {
+        layer,
+        baseX,
+        x: baseX,
+        y: randomY ? rand(HUD_H, DECK_Y) : DECK_Y + r + rand(4, 26),
+        r,
+        speed,
+        swayAmp,
+        swayFreq,
+        alpha,
+        driftFactor,
+        wobble: rand(0, Math.PI * 2),
+      };
+    }
+
+    resetBubble(b) {
+      const fresh = this.createBubble(false);
+      b.layer = fresh.layer;
+      b.baseX = fresh.baseX;
+      b.x = fresh.x;
+      b.y = fresh.y;
+      b.r = fresh.r;
+      b.speed = fresh.speed;
+      b.swayAmp = fresh.swayAmp;
+      b.swayFreq = fresh.swayFreq;
+      b.alpha = fresh.alpha;
+      b.driftFactor = fresh.driftFactor;
+      b.wobble = fresh.wobble;
+    }
+
+    updateUnderwaterBubbles(dt, spd) {
+      for (const b of this.ambientBubbles) {
+        // Move upward at individual speed and drift gently with current
+        b.y -= b.speed * dt;
+        b.baseX -= spd * b.driftFactor * dt;
+
+        // Wrap horizontally across canvas width
+        if (b.baseX < -b.r - 24) {
+          b.baseX = W + b.r + rand(4, 20);
+        } else if (b.baseX > W + b.r + 24) {
+          b.baseX = -b.r - rand(4, 20);
+        }
+
+        // Smooth sinusoidal wobble
+        b.x = b.baseX + Math.sin(this.time * b.swayFreq + b.wobble) * b.swayAmp;
+
+        // Reset bubble at bottom once it leaves the top of the canvas playfield
+        if (b.y + b.r < HUD_H) {
+          this.resetBubble(b);
+        }
+      }
+    }
+
     updateScenery(dt, spd) {
       for (const isl of this.islands) {
         isl.x -= spd * 0.14 * dt;
@@ -1346,6 +1427,7 @@
           isl.lighthouse = Math.random() < 0.45;
         }
       }
+      this.updateUnderwaterBubbles(dt, spd);
     }
 
     updateParticles(dt) {
@@ -2073,23 +2155,8 @@
       }
       ctx.restore();
 
-      // 3. Ambient Rising Hollow-Ring Bubble Columns from sunken ship cracks
-      ctx.save();
-      for (const b of this.ambientBubbles) {
-        const bx = (b.x - this.worldScroll * 0.08 + W * 20) % W + Math.sin(this.time * 2.2 + b.wobble) * 5;
-        const by = DECK_Y - (((DECK_Y - b.y) + this.time * b.spd) % (DECK_Y - HUD_H - 12));
-        const a = clamp((by - HUD_H) / 70, 0, 1) * 0.52;
-        ctx.strokeStyle = `rgba(166, 255, 250, ${a.toFixed(2)})`;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.arc(bx, by, b.r, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.fillStyle = `rgba(218, 255, 252, ${(a * 0.55).toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(bx - b.r * 0.3, by - b.r * 0.3, b.r * 0.26, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
+      // 3. Multi-Layer Animated Underwater Bubbles (varied size, speed & top-edge reset)
+      this.drawUnderwaterBubbles(ctx);
 
       // 4. Soft Deep-Blue Framing Vignette so the illuminated center & hero pop crisply
       const vig = ctx.createRadialGradient(W * 0.5, (HUD_H + DECK_Y) * 0.48, 280, W * 0.5, (HUD_H + DECK_Y) * 0.5, 760);
@@ -2097,6 +2164,62 @@
       vig.addColorStop(1, "rgba(2, 10, 20, 0.46)");
       ctx.fillStyle = vig;
       ctx.fillRect(0, HUD_H, W, DECK_Y - HUD_H);
+    }
+
+    drawUnderwaterBubbles(ctx) {
+      ctx.save();
+      // Clip bubbles cleanly inside the underwater canvas region above the console
+      ctx.beginPath();
+      ctx.rect(0, HUD_H, W, DECK_Y - HUD_H);
+      ctx.clip();
+
+      for (const b of this.ambientBubbles) {
+        const stretch = 1 + Math.sin(this.time * b.swayFreq * 1.4 + b.wobble) * 0.06;
+        const rx = b.r * (2 - stretch);
+        const ry = b.r * stretch;
+
+        // Soft fade right as bubble approaches the very top surface line
+        const topFade = clamp((b.y - HUD_H + 10) / 36, 0, 1);
+        const a = b.alpha * topFade;
+        if (a <= 0.01) continue;
+
+        ctx.save();
+        ctx.translate(b.x, b.y);
+
+        // Translucent glossy bubble fill
+        const bg = ctx.createRadialGradient(-rx * 0.3, -ry * 0.32, rx * 0.08, 0, 0, b.r * 1.05);
+        bg.addColorStop(0, `rgba(220, 255, 252, ${(a * 0.55).toFixed(3)})`);
+        bg.addColorStop(0.55, `rgba(72, 228, 222, ${(a * 0.14).toFixed(3)})`);
+        bg.addColorStop(1, `rgba(25, 168, 178, ${(a * 0.28).toFixed(3)})`);
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crisp aqua outer rim
+        ctx.strokeStyle = `rgba(148, 255, 248, ${(a * 0.92).toFixed(3)})`;
+        ctx.lineWidth = b.layer === "near" ? 1.6 : b.layer === "mid" ? 1.25 : 0.95;
+        ctx.stroke();
+
+        // Upper-left specular highlight arc on medium & large bubbles
+        if (b.r >= 3.2) {
+          ctx.strokeStyle = `rgba(235, 255, 254, ${(a * 0.95).toFixed(3)})`;
+          ctx.lineWidth = b.layer === "near" ? 1.8 : 1.1;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.arc(0, 0, b.r * 0.64, Math.PI * 1.08, Math.PI * 1.52);
+          ctx.stroke();
+        }
+
+        // Tiny bright pinpoint reflection
+        ctx.fillStyle = `rgba(240, 255, 255, ${(a * 0.9).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(-rx * 0.34, -ry * 0.34, Math.max(0.7, b.r * 0.18), 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+      ctx.restore();
     }
 
     drawFronts(ctx) {
