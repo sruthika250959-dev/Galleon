@@ -447,17 +447,26 @@
       this.reliefMaxCooldown = 7.0;
       this.reliefFlash = 0;
 
-      // Galleon physical position & visuals
-      this.ship = {
-        x: 340,
-        y: SEA_BASE_Y - 12,
-        targetX: 340,
-        pitch: 0,
-        sailBillow: 0.55,
+      // Player Diver Character (explicit position, dimensions, speed & gravity)
+      this.player = {
+        x: 340,             // Center X position in world
+        y: SEA_BASE_Y - 56, // Center Y position in world
+        width: 44,          // Bounding & sprite width (px)
+        height: 68,         // Bounding & sprite height (px)
+        speed: 310,         // Horizontal swim/walk speed (px/s)
+        vx: 0,              // Horizontal velocity (px/s)
+        vy: 0,              // Vertical velocity (px/s)
+        gravity: 620,       // Downward underwater gravity (px/s^2)
+        swimThrust: 1080,   // Upward thrust when pumping/swimming (px/s^2)
+        facing: 1,          // 1 = right, -1 = left
+        grounded: false,    // Standing on sunken deck floor
+        pitch: 0,           // Dynamic swim tilt
+        swimCycle: 0,       // Animated limb phase
         pumpAnim: 0,
         ventAnim: 0,
-        wheelAngle: 0,
       };
+      // Alias kept strictly in sync for any legacy references
+      this.ship = this.player;
 
       // World scroll & entities
       this.worldScroll = 0;
@@ -488,7 +497,7 @@
       this.sound.unlock();
       this.resetRun(false);
       this.sound.playBell(587.3, 0.9, 0.14);
-      this.addFloatingText(this.ship.x, this.ship.y - 95, "SET SAIL!", "#ffe194", 24);
+      this.addFloatingText(this.player.x, this.player.y - 58, "DIVE IN!", "#9efbf4", 24);
     }
 
     togglePause() {
@@ -709,10 +718,10 @@
       this.pressure = clamp(this.pressure + diff * 0.72, 12, 88);
       this.pressureVel = 0;
 
-      // Clear nearby hazards with a shockwave burst of steam!
+      // Clear nearby hazards with a shockwave burst of bubbles/steam!
       let cleared = 0;
       this.hazards = this.hazards.filter((h) => {
-        const dist = Math.hypot(h.x - this.ship.x, h.y - this.ship.y);
+        const dist = Math.hypot(h.x - this.player.x, h.y - this.player.y);
         if (dist < 280) {
           cleared++;
           this.spawnBurst(h.x, h.y, "#e8f7f7", 14, 150);
@@ -721,13 +730,13 @@
         return true;
       });
 
-      this.spawnBurst(this.ship.x + 12, this.ship.y - 68, "#f0ffff", 24, 210);
+      this.spawnBurst(this.player.x - this.player.facing * 14, this.player.y - 16, "#b8fffb", 24, 210);
       if (cleared > 0) {
         const bonus = cleared * 120;
         this.score += bonus;
-        this.addFloatingText(this.ship.x, this.ship.y - 115, `STEAM CLEAR +${bonus}`, "#d7fff7", 22);
+        this.addFloatingText(this.player.x, this.player.y - 64, `SONAR CLEAR +${bonus}`, "#d7fff7", 22);
       } else {
-        this.addFloatingText(this.ship.x, this.ship.y - 115, "PRESSURE EQUALIZED!", "#d7fff7", 20);
+        this.addFloatingText(this.player.x, this.player.y - 64, "PRESSURE EQUALIZED!", "#d7fff7", 20);
       }
     }
 
@@ -778,9 +787,9 @@
       this.repairMeter = 0;
 
       this.sound.playDamage();
-      this.spawnBurst(this.ship.x, this.ship.y - 30, "#ff9d47", 18, 190);
-      this.spawnBurst(this.ship.x, this.ship.y - 25, "#fff4e0", 12, 130);
-      this.addFloatingText(this.ship.x, this.ship.y - 105, reason, "#ff8b72", 22);
+      this.spawnBurst(this.player.x, this.player.y, "#ff9d47", 18, 190);
+      this.spawnBurst(this.player.x, this.player.y - 6, "#d4fffb", 12, 130);
+      this.addFloatingText(this.player.x, this.player.y - 60, reason, "#ff8b72", 22);
 
       if (knockbackPressure !== null) {
         this.pressure = knockbackPressure;
@@ -820,19 +829,21 @@
       }
 
       if (this.state === STATE.TITLE) {
-        // Gentle idle bobbing galleon on title screen
+        // Gentle idle hovering diver on title screen
         this.distance += dt * 4;
         this.worldScroll += dt * 65;
-        this.ship.x = W * 0.5 - 10 + Math.sin(this.time * 0.5) * 18;
-        this.ship.y = this.waveHeight(this.ship.x, 1) - 18;
-        this.ship.pitch = Math.cos(this.time * 1.45) * 0.06;
-        this.ship.sailBillow = 0.65 + Math.sin(this.time * 1.8) * 0.1;
+        this.player.x = W * 0.5 + Math.sin(this.time * 0.65) * 28;
+        this.player.y = SEA_BASE_Y - 58 + Math.sin(this.time * 1.8) * 14;
+        this.player.facing = 1;
+        this.player.pitch = Math.cos(this.time * 1.5) * 0.08;
+        this.player.swimCycle += dt * 4.2;
+        this.player.grounded = false;
         this.pressure = 52 + Math.sin(this.time * 0.85) * 11;
         this.displayPressure = lerp(this.displayPressure, this.pressure, dt * 6);
         this.updateScenery(dt, 65);
         this.updateParticles(dt);
         if (Math.random() < dt * 7) {
-          this.spawnSteam(this.ship.x + 12, this.ship.y - 68, -28, rand(-46, -24), 5, "rgba(245,245,242,0.55)", 0.9);
+          this.spawnSteam(this.player.x - 10, this.player.y - 22, -22, rand(-58, -28), 4.5, "rgba(182, 252, 248, 0.62)", 0.85);
         }
         return;
       }
@@ -865,10 +876,20 @@
       this.isPumping = pumpKey || (this.pointer.active && this.pointer.mode === "pump");
       this.isVenting = ventKey || (this.pointer.active && this.pointer.mode === "vent");
 
-      if (leftKey) this.ship.targetX -= 320 * dt;
-      if (rightKey) this.ship.targetX += 320 * dt;
-      this.ship.targetX = clamp(this.ship.targetX, 170, 560);
-      this.ship.x = lerp(this.ship.x, this.ship.targetX, clamp(dt * 8, 0, 1));
+      // Horizontal swim / walk velocity using player.speed
+      let moveDir = 0;
+      if (leftKey) moveDir -= 1;
+      if (rightKey) moveDir += 1;
+      if (moveDir !== 0) {
+        this.player.facing = moveDir;
+      }
+      const targetVx = moveDir * this.player.speed;
+      this.player.vx = lerp(this.player.vx, targetVx, clamp(dt * 11, 0, 1));
+      this.player.x = clamp(
+        this.player.x + this.player.vx * dt,
+        96 + this.player.width / 2,
+        W - 160 - this.player.width / 2
+      );
 
       // 2. Barometric Fronts & Target Sweet Spot
       const diffScale = 1 + Math.min(this.distance / 420, 1.15);
@@ -888,7 +909,7 @@
       let label = this.calmTimer > 0 ? "AETHER CALM" : "STEADY DEEP CURRENT";
       for (const f of this.fronts) {
         f.x -= this.speed * 0.85 * dt;
-        const dx = Math.abs(this.ship.x - f.x);
+        const dx = Math.abs(this.player.x - f.x);
         if (dx < f.w * 0.56) {
           frontForce += f.force;
           label = f.type === "high" ? "THERMAL UPDRAFT ▲" : "ABYSSAL DOWNDRAFT ▼";
@@ -911,40 +932,40 @@
 
       if (this.isPumping) {
         accel += 78;
-        this.ship.pumpAnim = Math.min(1, this.ship.pumpAnim + dt * 7);
+        this.player.pumpAnim = Math.min(1, this.player.pumpAnim + dt * 7);
         this.sound.playPump(nowMs);
-        if (Math.random() < dt * 16) {
+        if (Math.random() < dt * 18) {
           this.spawnSteam(
-            this.ship.x + 12,
-            this.ship.y - 72,
-            -this.speed * 0.35 + rand(-25, 25),
-            rand(-75, -35),
-            rand(4, 7),
-            "rgba(255, 210, 148, 0.72)",
+            this.player.x - this.player.facing * 14,
+            this.player.y - 6,
+            -this.speed * 0.28 + rand(-24, 24),
+            rand(-95, -40),
+            rand(3.5, 6.5),
+            "rgba(162, 252, 248, 0.72)",
             0.55
           );
         }
       } else {
-        this.ship.pumpAnim = Math.max(0, this.ship.pumpAnim - dt * 5);
+        this.player.pumpAnim = Math.max(0, this.player.pumpAnim - dt * 5);
       }
 
       if (this.isVenting) {
         accel -= 84;
-        this.ship.ventAnim = Math.min(1, this.ship.ventAnim + dt * 8);
+        this.player.ventAnim = Math.min(1, this.player.ventAnim + dt * 8);
         this.sound.playVent(nowMs);
         if (Math.random() < dt * 24) {
           this.spawnSteam(
-            this.ship.x - 16,
-            this.ship.y - 44,
-            -this.speed * 0.5 + rand(-50, 10),
-            rand(-95, -20),
-            rand(5, 9),
-            "rgba(235, 252, 255, 0.85)",
+            this.player.x - this.player.facing * 12,
+            this.player.y - 18,
+            -this.speed * 0.4 + rand(-40, 12),
+            rand(-105, -35),
+            rand(4.5, 8.5),
+            "rgba(220, 255, 252, 0.85)",
             0.62
           );
         }
       } else {
-        this.ship.ventAnim = Math.max(0, this.ship.ventAnim - dt * 5);
+        this.player.ventAnim = Math.max(0, this.player.ventAnim - dt * 5);
       }
 
       this.pressureVel += accel * dt;
@@ -954,7 +975,7 @@
       // Spring-smoothed manometer liquid & needle
       const deltaP = this.pressure - this.displayPressure;
       this.displayPressure += deltaP * clamp(dt * 12, 0, 1);
-      this.liquidSlosh = lerp(this.liquidSlosh, clamp(deltaP * 0.35 + this.ship.pitch * 30, -10, 10), dt * 8);
+      this.liquidSlosh = lerp(this.liquidSlosh, clamp(deltaP * 0.35 + this.player.pitch * 30, -10, 10), dt * 8);
 
       // Warning chimes in danger zones
       if (this.pressure > 82 || this.pressure < 18) {
@@ -985,7 +1006,7 @@
             this.repairMeter = 0;
             this.hull++;
             this.sound.playRepair();
-            this.addFloatingText(this.ship.x, this.ship.y - 108, "+1 HULL TRIMMED!", "#8ef2c0", 20);
+            this.addFloatingText(this.player.x, this.player.y - 62, "+1 HULL TRIMMED!", "#8ef2c0", 20);
           }
         }
       } else {
@@ -1007,40 +1028,58 @@
         this.addFloatingText(W / 2, 165, `LEAGUE ${this.league} REACHED!`, "#ffe08c", 30);
       }
 
-      // 5. Galleon Vertical Hydro-Lift & Orientation
-      // Higher pressure lifts the galleon higher onto the swells/air; lower pressure tucks deeper in the trough!
-      const waveY = this.waveHeight(this.ship.x, 1);
-      const liftOffset = lerp(24, -108, this.pressure / 100);
-      const desiredY = clamp(waveY + liftOffset, HUD_H + 88, DECK_Y - 46);
-      this.ship.y = lerp(this.ship.y, desiredY, clamp(dt * 6.5, 0, 1));
-      const slope = (this.waveHeight(this.ship.x + 28, 1) - this.waveHeight(this.ship.x - 28, 1)) / 56;
-      const liftTilt = clamp(-this.pressureVel * 0.0045, -0.18, 0.18);
-      this.ship.pitch = lerp(this.ship.pitch, slope * 0.75 + liftTilt, dt * 8);
-      this.ship.sailBillow = lerp(this.ship.sailBillow, 0.35 + (this.pressure / 100) * 0.85, dt * 6);
-      this.ship.wheelAngle += (this.isPumping ? 3.5 : this.isVenting ? -3.5 : 0.6) * dt;
+      // 5. Diver Player Physics (gravity + suit buoyancy from manometer PSI + swim thrust)
+      const p = this.player;
+      // Downward underwater gravity
+      let ay = p.gravity;
+      // Manometer pressure provides natural upward buoyancy (balanced at ~56 PSI)
+      ay -= (this.pressure / 100) * 1020;
+      // Direct player input overrides for crisp, responsive vertical platforming
+      if (this.isPumping) ay -= p.swimThrust * 0.48;
+      if (this.isVenting) ay += p.swimThrust * 0.42;
 
-      // Occasional wake spray when skimming waves
-      if (this.ship.y > waveY - 24 && Math.random() < dt * 22) {
-        this.spawnSteam(
-          this.ship.x - 42 + rand(-18, 18),
-          waveY + 2,
-          -this.speed * 0.55 + rand(-30, 30),
-          rand(-48, -12),
-          rand(2.5, 5.5),
-          "rgba(220, 248, 250, 0.78)",
-          0.42
-        );
+      p.vy += ay * dt;
+      // Water drag keeps swimming fluid and controllable
+      p.vy *= Math.pow(0.11, dt);
+      p.vy = clamp(p.vy, -340, 340);
+      p.y += p.vy * dt;
+
+      // Ceiling & seabed floor boundaries
+      const topLimit = HUD_H + p.height / 2 + 16;
+      const floorY = DECK_Y - 18 - p.height / 2;
+      if (p.y < topLimit) {
+        p.y = topLimit;
+        if (p.vy < 0) p.vy = 0;
       }
-      // Subtle ambient smokestack puff
-      if (Math.random() < dt * (4 + this.pressure * 0.08)) {
+      if (p.y >= floorY) {
+        if (!p.grounded && p.vy > 110) {
+          this.spawnBurst(p.x, DECK_Y - 22, "rgba(138, 248, 242, 0.72)", 6, 75);
+        }
+        p.y = floorY;
+        p.vy = 0;
+        p.grounded = true;
+      } else {
+        p.grounded = false;
+      }
+
+      // Dynamic pitch & limb animation cycle
+      const targetPitch = p.grounded
+        ? clamp(p.vx * 0.00028, -0.09, 0.09)
+        : clamp(p.vy * 0.00075 * p.facing + p.vx * 0.00055, -0.28, 0.28);
+      p.pitch = lerp(p.pitch, targetPitch, dt * 9);
+      const animRate = p.grounded ? (Math.abs(p.vx) > 25 ? 10 : 2.2) : (this.isPumping ? 11.5 : 5.5);
+      p.swimCycle += dt * animRate;
+
+      // Occasional helmet air-valve bubbles
+      if (Math.random() < dt * (4.5 + this.pressure * 0.08)) {
         this.spawnSteam(
-          this.ship.x + 12,
-          this.ship.y - 68,
-          -this.speed * 0.4,
-          rand(-50, -24),
-          rand(4, 7),
-          this.pressure > 80 ? "rgba(255, 130, 96, 0.65)" : "rgba(240, 242, 244, 0.48)",
-          0.72
+          p.x - p.facing * 6,
+          p.y - p.height * 0.44,
+          -this.speed * 0.22 + rand(-18, 18),
+          rand(-72, -32),
+          rand(3.0, 5.5),
+          this.pressure > 80 ? "rgba(255, 136, 108, 0.65)" : "rgba(196, 255, 252, 0.56)",
+          0.74
         );
       }
 
@@ -1068,12 +1107,12 @@
         this.lightningFlash = 0.55;
       }
 
-      // 7. Update Entities & Collisions
-      const shipBox = {
-        x: this.ship.x - 42,
-        y: this.ship.y - 34,
-        w: 84,
-        h: 50,
+      // 7. Update Entities & Collisions using player.width / player.height
+      const playerBox = {
+        x: this.player.x - this.player.width * 0.42,
+        y: this.player.y - this.player.height * 0.44,
+        w: this.player.width * 0.84,
+        h: this.player.height * 0.88,
       };
 
       for (const h of this.hazards) {
@@ -1089,9 +1128,9 @@
           h.y = h.baseY + Math.sin(h.phase) * 12;
         }
 
-        // Hit detection
-        const hx = clamp(h.x, shipBox.x, shipBox.x + shipBox.w);
-        const hy = clamp(h.y, shipBox.y, shipBox.y + shipBox.h);
+        // Hit detection against diver bounding box
+        const hx = clamp(h.x, playerBox.x, playerBox.x + playerBox.w);
+        const hy = clamp(h.y, playerBox.y, playerBox.y + playerBox.h);
         const d = Math.hypot(h.x - hx, h.y - hy);
         if (d < h.hitR) {
           h.dead = true;
@@ -1105,8 +1144,8 @@
         p.phase += dt * 3.8;
         p.y = p.baseY + Math.sin(p.phase) * 9;
 
-        const d = Math.hypot(p.x - this.ship.x, p.y - (this.ship.y - 16));
-        if (d < p.r + 48) {
+        const d = Math.hypot(p.x - this.player.x, p.y - this.player.y);
+        if (d < p.r + Math.max(this.player.width, this.player.height) * 0.56) {
           p.dead = true;
           if (p.kind === "coin") {
             const pts = 75 * this.combo;
@@ -1322,8 +1361,8 @@
       this.drawPickups(ctx);
       this.drawHazards(ctx);
 
-      // 7. The Galleon
-      this.drawGalleon(ctx);
+      // 7. The Deep-Sea Diver Character
+      this.drawDiver(ctx);
 
       // 8. Foreground Wave / Seabed Ridge + Platformer Deck Ledges
       this.drawWaveLayer(ctx, 2, pal.seaNear, pal.foam, 0.72);
@@ -1897,159 +1936,236 @@
       ctx.restore();
     }
 
-    drawGalleon(ctx) {
-      const s = this.ship;
+    drawDiver(ctx) {
+      const p = this.player;
+      ctx.save();
       if (this.invuln > 0 && Math.floor(this.time * 14) % 2 === 0) {
-        ctx.save();
         ctx.globalAlpha = 0.45;
-      } else {
-        ctx.save();
       }
 
-      ctx.translate(s.x, s.y);
-      ctx.rotate(s.pitch);
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.pitch);
+      ctx.scale(p.facing, 1);
 
-      // Soft steam/aether lift glow when flying high under pressure
-      if (this.pressure > 60 || this.calmTimer > 0) {
-        const liftA = this.calmTimer > 0 ? 0.35 : (this.pressure - 60) / 140;
-        const glow = ctx.createRadialGradient(0, 18, 6, 0, 22, 62);
-        glow.addColorStop(0, this.calmTimer > 0 ? `rgba(130, 248, 255, ${liftA})` : `rgba(255, 194, 108, ${liftA})`);
-        glow.addColorStop(1, "rgba(255, 194, 108, 0)");
+      // Soft contact shadow when walking on seabed floor
+      if (p.grounded) {
+        ctx.fillStyle = "rgba(2, 10, 20, 0.55)";
+        ctx.beginPath();
+        ctx.ellipse(0, p.height * 0.5 + 1, 22, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Soft aqua/thermal thruster aura when pumping upward or under Aether Calm
+      if (this.isPumping || this.pressure > 68 || this.calmTimer > 0) {
+        const auraA = this.calmTimer > 0 ? 0.34 : this.isPumping ? 0.3 : (this.pressure - 68) / 140;
+        const glow = ctx.createRadialGradient(-8, 12, 4, -8, 14, 48);
+        glow.addColorStop(0, this.calmTimer > 0 ? `rgba(148, 255, 248, ${auraA})` : `rgba(62, 232, 224, ${auraA})`);
+        glow.addColorStop(1, "rgba(62, 232, 224, 0)");
         ctx.fillStyle = glow;
         ctx.beginPath();
-        ctx.ellipse(0, 22, 62, 26, 0, 0, Math.PI * 2);
+        ctx.arc(-8, 14, 48, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Relief shockwave ring
+      // Relief shockwave ring around diver
       if (this.reliefFlash > 0) {
-        const p = 1 - this.reliefFlash / 0.6;
-        ctx.strokeStyle = `rgba(220, 255, 248, ${(1 - p) * 0.85})`;
+        const prog = 1 - this.reliefFlash / 0.6;
+        ctx.strokeStyle = `rgba(196, 255, 252, ${(1 - prog) * 0.85})`;
         ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.arc(0, -18, 42 + p * 230, 0, Math.PI * 2);
+        ctx.arc(0, 0, 30 + prog * 230, 0, Math.PI * 2);
         ctx.stroke();
       }
 
-      // Rigging cables
-      ctx.strokeStyle = "rgba(12, 48, 62, 0.82)";
-      ctx.lineWidth = 1.6;
+      // Subtle forward helmet-lamp light cone illuminating sunken ship waters ahead
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const beam = ctx.createLinearGradient(18, -14, 155, -2);
+      beam.addColorStop(0, "rgba(176, 255, 248, 0.28)");
+      beam.addColorStop(0.5, "rgba(62, 224, 218, 0.08)");
+      beam.addColorStop(1, "rgba(62, 224, 218, 0)");
+      ctx.fillStyle = beam;
       ctx.beginPath();
-      ctx.moveTo(-26, -82);
-      ctx.lineTo(68, -22);
-      ctx.moveTo(16, -72);
-      ctx.lineTo(-56, -24);
-      ctx.moveTo(-26, -82);
-      ctx.lineTo(-58, -22);
+      ctx.moveTo(16, -20);
+      ctx.lineTo(155, -48);
+      ctx.lineTo(155, 24);
+      ctx.lineTo(16, -6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      const swing = Math.sin(p.swimCycle);
+      const kick = Math.cos(p.swimCycle);
+
+      // Trailing curved air hose tethered behind the diving helmet
+      ctx.strokeStyle = "rgba(18, 86, 98, 0.88)";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(-14, -18);
+      ctx.quadraticCurveTo(-36, -28 + swing * 4, -52, -8 + kick * 6);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(96, 232, 226, 0.35)";
+      ctx.lineWidth = 1.2;
       ctx.stroke();
 
-      // Rear Mast & Main Mast (oxidized teal sunken-oak timber)
-      ctx.fillStyle = "#164656";
-      ctx.fillRect(-30, -92, 6, 78);
-      ctx.fillRect(10, -80, 6, 66);
+      // 1. Back Arm (reaching slightly forward while swimming)
+      ctx.save();
+      ctx.translate(-2, -6);
+      ctx.rotate(-0.25 + kick * 0.24);
+      ctx.fillStyle = "#0a394c";
+      roundRectPath(ctx, -4, -3, 18, 9, 4);
+      ctx.fill();
+      ctx.fillStyle = "#c9964a"; // Heavy cuff/glove
+      ctx.beginPath();
+      ctx.arc(14, 1.5, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
 
-      // Verdigris Pressure Stack / Hydro Vent
-      ctx.fillStyle = "#0b2e3d";
-      ctx.fillRect(10, -68, 12, 34);
-      ctx.fillStyle = this.pressure > 82 ? "#ff6854" : "#3ee8e0";
-      ctx.fillRect(8, -70, 16, 6);
+      // 2. Pressurized Twin Oxygen / Steam Backpack Tank with live PSI bar
+      ctx.fillStyle = "#0a2f40";
+      roundRectPath(ctx, -20, -10, 14, 28, 6);
+      ctx.fill();
+      ctx.strokeStyle = "#2ebbb8";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      // Top brass valve cap
+      ctx.fillStyle = this.pressure > 82 ? "#ff6854" : "#d8a84e";
+      ctx.fillRect(-16, -15, 7, 5);
+      // Live mini manometer level indicator on backpack
+      const barH = 18 * clamp(this.pressure / 100, 0.08, 1);
+      ctx.fillStyle = "#041622";
+      ctx.fillRect(-15, -5, 4, 18);
+      ctx.fillStyle = this.pressure > 82 ? "#ff6854" : this.inTrim ? "#7afff4" : "#35d4ce";
+      ctx.fillRect(-15, 13 - barH, 4, barH);
 
-      // Billowing Translucent Aqua-Canvas Sails
-      const b = s.sailBillow;
-      const drawSail = (mx, topY, botY, width) => {
-        const sg = ctx.createLinearGradient(mx, topY, mx + width * 0.9, botY);
-        sg.addColorStop(0, "rgba(182, 250, 246, 0.88)");
-        sg.addColorStop(1, "rgba(42, 174, 178, 0.72)");
-        ctx.fillStyle = sg;
+      // 3. Back & Front Legs with Heavy Diving Boots / Swim Flippers
+      const drawLeg = (hipX, phase, dark) => {
+        ctx.save();
+        ctx.translate(hipX, 14);
+        const legAng = p.grounded ? phase * 0.34 : 0.14 + phase * 0.28;
+        ctx.rotate(legAng);
+        // Suit thigh & calf
+        ctx.fillStyle = dark ? "#072e40" : "#0e485c";
+        roundRectPath(ctx, -5, 0, 10, 16, 4);
+        ctx.fill();
+        ctx.strokeStyle = "#198996";
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+        // Weighted bronze-teal diving boot & flipper blade
+        ctx.fillStyle = dark ? "#8c652e" : "#c89646";
+        roundRectPath(ctx, -5, 14, 14, 7, 3);
+        ctx.fill();
+        ctx.fillStyle = dark ? "#11757c" : "#35e0d8";
         ctx.beginPath();
-        ctx.moveTo(mx, topY);
-        ctx.quadraticCurveTo(mx + width * b, (topY + botY) * 0.5, mx, botY);
-        ctx.quadraticCurveTo(mx + width * 0.25 * b, (topY + botY) * 0.5, mx, topY);
+        ctx.moveTo(6, 15);
+        ctx.lineTo(18, 17 + (p.grounded ? 0 : phase * 2));
+        ctx.lineTo(16, 21);
+        ctx.lineTo(5, 21);
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = "#5ee6df";
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
+        ctx.restore();
       };
-      drawSail(-24, -84, -28, 44);
-      drawSail(16, -72, -30, 32);
+      drawLeg(-4, -swing, true);
+      drawLeg(4, swing, false);
 
-      // Pennant Flag glowing aqua when in trim
-      ctx.fillStyle = this.inTrim ? "#6bf7ea" : "#ff705c";
-      ctx.beginPath();
-      ctx.moveTo(-27, -92);
-      ctx.lineTo(-52 - Math.sin(this.time * 10) * 4, -86);
-      ctx.lineTo(-27, -80);
-      ctx.closePath();
+      // 4. Underwater Pressure Suit Torso
+      const suitGrad = ctx.createLinearGradient(-12, -10, 12, 16);
+      suitGrad.addColorStop(0, "#155b70");
+      suitGrad.addColorStop(0.6, "#0c3c4f");
+      suitGrad.addColorStop(1, "#062130");
+      ctx.fillStyle = suitGrad;
+      roundRectPath(ctx, -11, -10, 22, 26, 8);
       ctx.fill();
-
-      // Bowsprit
-      ctx.strokeStyle = "#1d5d6b";
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(42, -10);
-      ctx.lineTo(74, -25);
+      ctx.strokeStyle = this.inTrim ? "#72f6ec" : "#22a8ae";
+      ctx.lineWidth = 1.8;
       ctx.stroke();
 
-      // Hull body (deep weathered sea-blue & verdigris sunken galleon)
-      const hullGrad = ctx.createLinearGradient(0, -28, 0, 22);
-      hullGrad.addColorStop(0, "#1d6070");
-      hullGrad.addColorStop(0.55, "#0e3e52");
-      hullGrad.addColorStop(1, "#061e2e");
-      ctx.fillStyle = hullGrad;
+      // Suit chest harness & aqua regulator emblem
+      ctx.strokeStyle = "#d8a84e";
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.moveTo(-60, -26);
-      ctx.lineTo(-42, -26);
-      ctx.lineTo(-34, -14);
-      ctx.lineTo(38, -14);
-      ctx.lineTo(54, -20);
-      ctx.quadraticCurveTo(46, 14, 18, 20);
-      ctx.lineTo(-38, 20);
-      ctx.quadraticCurveTo(-58, 12, -60, -26);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = "#04121d";
-      ctx.lineWidth = 2;
+      ctx.moveTo(-7, -9); ctx.lineTo(-4, 12);
+      ctx.moveTo(7, -9); ctx.lineTo(4, 12);
       ctx.stroke();
-
-      // Aqua Bioluminescent Trim Band along Hull
-      ctx.strokeStyle = this.inTrim ? "#9efffa" : "#2ebcb8";
-      ctx.lineWidth = 3;
+      ctx.fillStyle = "#c89646"; // Weighted belt
+      ctx.fillRect(-11, 10, 22, 5);
+      ctx.fillStyle = "#72f6ec"; // Glowing chest manometer core
       ctx.beginPath();
-      ctx.moveTo(-54, -4);
-      ctx.lineTo(44, -6);
-      ctx.stroke();
-
-      // Portholes with glowing aqua steam-lantern light
-      const glowHue = this.pressure > 82 ? "#ff6854" : "#72f6ec";
-      for (let i = -28; i <= 26; i += 18) {
-        ctx.fillStyle = "#04131f";
-        ctx.fillRect(i - 4, 2, 8, 8);
-        ctx.fillStyle = glowHue;
-        ctx.globalAlpha = 0.35 + (this.pressure / 100) * 0.65;
-        ctx.fillRect(i - 2, 4, 4, 4);
-        ctx.globalAlpha = 1;
-      }
-
-      // Stern Lantern with glowing aura
-      ctx.fillStyle = this.inTrim ? "#c9fffb" : "#62ece4";
-      ctx.beginPath();
-      ctx.arc(-56, -32, 4.8, 0, Math.PI * 2);
+      ctx.arc(1, 1, 3.8, 0, Math.PI * 2);
       ctx.fill();
 
-      // Diegetic Mini Aqua Pressure Wheel on the deck
+      // 5. Riveted Neck Collar
+      ctx.fillStyle = "#b88438";
+      roundRectPath(ctx, -13, -13, 26, 6, 3);
+      ctx.fill();
+      ctx.strokeStyle = "#f2cf84";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // 6. Vintage Brass/Bronze Diving Helmet (warm silhouette pops vividly against teal ocean!)
+      const helmGrad = ctx.createRadialGradient(-4, -26, 2, 0, -22, 17);
+      helmGrad.addColorStop(0, "#ffe4a6");
+      helmGrad.addColorStop(0.55, "#c9923d");
+      helmGrad.addColorStop(1, "#6b4719");
+      ctx.fillStyle = helmGrad;
+      ctx.beginPath();
+      ctx.arc(0, -22, 15.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#2b1c0b";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Top exhaust knob & pulsing aqua beacon
+      ctx.fillStyle = "#c89440";
+      ctx.fillRect(-4, -40, 8, 5);
+      ctx.fillStyle = this.pressure > 82 ? "#ff6854" : "#8efcf4";
+      ctx.beginPath();
+      ctx.arc(0, -41, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Glowing Circular Aqua Glass Faceplate Visor
+      const vx = 5.5;
+      const vy = -22;
+      const visorGrad = ctx.createRadialGradient(vx - 2, vy - 2, 1, vx, vy, 9);
+      visorGrad.addColorStop(0, "#e6fffe");
+      visorGrad.addColorStop(0.55, "#42ece2");
+      visorGrad.addColorStop(1, "#0e5c6e");
+      ctx.fillStyle = visorGrad;
+      ctx.beginPath();
+      ctx.arc(vx, vy, 8.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#f0cb7e";
+      ctx.lineWidth = 2.1;
+      ctx.stroke();
+
+      // Protective brass cross-grille across visor
+      ctx.strokeStyle = "rgba(74, 48, 16, 0.72)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(vx - 8, vy); ctx.lineTo(vx + 8, vy);
+      ctx.moveTo(vx, vy - 8); ctx.lineTo(vx, vy + 8);
+      ctx.stroke();
+
+      // Crisp specular glint on helmet glass
+      ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+      ctx.beginPath();
+      ctx.arc(vx - 3, vy - 3.5, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 7. Front Arm holding mini glowing gauge/torch
       ctx.save();
-      ctx.translate(-8, -18);
-      ctx.rotate(s.wheelAngle);
-      ctx.strokeStyle = "#62f0e6";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.translate(2, -4);
+      ctx.rotate(0.2 + swing * 0.22);
+      ctx.fillStyle = "#125266";
+      roundRectPath(ctx, -4, -3.5, 19, 8.5, 4);
+      ctx.fill();
+      ctx.strokeStyle = "#2ebbb8";
+      ctx.lineWidth = 1.2;
       ctx.stroke();
+      ctx.fillStyle = "#d9ab56"; // Gauntlet glove
       ctx.beginPath();
-      ctx.moveTo(-8, 0); ctx.lineTo(8, 0);
-      ctx.moveTo(0, -8); ctx.lineTo(0, 8);
-      ctx.stroke();
+      ctx.arc(15, 1, 4.6, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
 
       ctx.restore();
