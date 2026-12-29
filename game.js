@@ -447,24 +447,26 @@
       this.reliefMaxCooldown = 7.0;
       this.reliefFlash = 0;
 
-      // Player Diver Character (explicit position, dimensions, speed, jump & gravity)
+      // Player Diver Character (explicit position, size, speed, realistic gravity & jump)
       this.player = {
-        x: 340,             // Center X position in world
-        y: SEA_BASE_Y - 56, // Center Y position in world
-        width: 44,          // Bounding & sprite width (px)
-        height: 68,         // Bounding & sprite height (px)
-        speed: 310,         // Horizontal swim/walk speed (px/s)
-        vx: 0,              // Horizontal velocity (px/s)
-        vy: 0,              // Vertical velocity (px/s)
-        gravity: 620,       // Downward underwater gravity (px/s^2)
-        jumpStrength: -460, // Instant jump velocity impulse (px/s)
-        swimThrust: 1080,   // Continuous upward thrust when holding jump/pump (px/s^2)
-        coyoteTimer: 0,     // Forgiving jump grace window after leaving floor
-        jumpBuffer: 0,      // Forgiving jump input buffer before landing
-        facing: 1,          // 1 = right, -1 = left
-        grounded: false,    // Standing on sunken deck floor
-        pitch: 0,           // Dynamic swim tilt
-        swimCycle: 0,       // Animated limb phase
+        x: 340,              // Center X position in world
+        y: DECK_Y - 12 - 34, // Start resting cleanly on the solid seabed deck
+        width: 44,           // Bounding & sprite width (px)
+        height: 68,          // Bounding & sprite height (px)
+        speed: 320,          // Horizontal move speed (px/s)
+        vx: 0,               // Horizontal velocity (px/s)
+        vy: 0,               // Vertical velocity (px/s)
+        gravity: 1180,       // Consistent downward gravity (px/s^2)
+        fallGravityMult: 1.28, // Snappier natural fall curve past jump apex
+        maxFallSpeed: 760,   // Terminal falling velocity (px/s)
+        jumpStrength: -560,  // One-shot jump impulse (~133px peak height)
+        coyoteTimer: 0,      // Tiny grace window after stepping off a ledge edge
+        jumpBuffer: 0,       // Brief input buffer right before landing
+        jumpsUsed: 0,        // Prevents any continuous/double jumping while airborne
+        facing: 1,           // 1 = right, -1 = left
+        grounded: true,      // True only when resting on a solid surface
+        pitch: 0,            // Dynamic tilt
+        swimCycle: 0,        // Animated leg/arm phase
         pumpAnim: 0,
         ventAnim: 0,
       };
@@ -563,6 +565,14 @@
 
       window.addEventListener("keyup", (e) => {
         this.keys.delete(e.code);
+        // Variable jump height cut when releasing jump early (never allows airborne re-jump)
+        if (
+          (e.code === "Space" || e.code === "ArrowUp") &&
+          this.state === STATE.PLAYING &&
+          this.player.vy < -220
+        ) {
+          this.player.vy *= 0.55;
+        }
       });
 
       window.addEventListener("blur", () => {
@@ -712,15 +722,38 @@
     }
 
     // -----------------------------------------------------------------
-    // Player Jump Action (Space / Up Arrow)
+    // Solid Platform Surfaces (Single Source of Truth for Physics & Draw)
+    // -----------------------------------------------------------------
+    getSolidPlatforms() {
+      const segW = 320;
+      const scroll = (this.worldScroll * 0.56) % segW;
+      const startSeg = Math.floor((this.worldScroll * 0.56) / segW) - 1;
+      const count = Math.ceil(W / segW) + 3;
+      const plats = [];
+      for (let i = 0; i < count; i++) {
+        const idx = startSeg + i;
+        const x = i * segW - scroll + 8;
+        const w = 156 + (Math.abs(idx * 37) % 54);
+        const tier = Math.abs(idx) % 2;
+        const y = tier === 0 ? DECK_Y - 96 : DECK_Y - 178;
+        plats.push({ idx, x, y, w, h: 17, tier });
+      }
+      return plats;
+    }
+
+    // -----------------------------------------------------------------
+    // Player Jump Action (Space / Up Arrow — Solid Surfaces Only)
     // -----------------------------------------------------------------
     tryJump() {
       const p = this.player;
-      if (p.grounded || p.coyoteTimer > 0) {
+      // Strictly disallow jumping while airborne (one jump per solid landing)
+      if ((p.grounded || p.coyoteTimer > 0) && p.jumpsUsed === 0) {
         p.vy = p.jumpStrength;
         p.grounded = false;
         p.coyoteTimer = 0;
         p.jumpBuffer = 0;
+        p.jumpsUsed = 1;
+        this.pressure = clamp(this.pressure + 4, 0, 100);
         this.sound.playPump(performance.now());
         this.spawnBurst(p.x, p.y + p.height * 0.48, "rgba(156, 255, 248, 0.85)", 9, 110);
       }
@@ -852,15 +885,15 @@
       }
 
       if (this.state === STATE.TITLE) {
-        // Gentle idle hovering diver on title screen
+        // Grounded diver walking steadily along the sunken seabed deck on title screen
         this.distance += dt * 4;
         this.worldScroll += dt * 65;
-        this.player.x = W * 0.5 + Math.sin(this.time * 0.65) * 28;
-        this.player.y = SEA_BASE_Y - 58 + Math.sin(this.time * 1.8) * 14;
+        this.player.x = W * 0.5 + Math.sin(this.time * 0.55) * 44;
+        this.player.y = DECK_Y - 12 - this.player.height / 2;
         this.player.facing = 1;
-        this.player.pitch = Math.cos(this.time * 1.5) * 0.08;
-        this.player.swimCycle += dt * 4.2;
-        this.player.grounded = false;
+        this.player.pitch = 0;
+        this.player.swimCycle += dt * 6.8;
+        this.player.grounded = true;
         this.pressure = 52 + Math.sin(this.time * 0.85) * 11;
         this.displayPressure = lerp(this.displayPressure, this.pressure, dt * 6);
         this.updateScenery(dt, 65);
@@ -890,8 +923,8 @@
       this.lightningFlash = Math.max(0, this.lightningFlash - dt * 2.4);
       this.calmTimer = Math.max(0, this.calmTimer - dt);
 
-      // 1. Controls
-      const pumpKey = this.keys.has("KeyW") || this.keys.has("ArrowUp") || this.keys.has("Space");
+      // 1. Controls (W / console pumps PSI; Space & ArrowUp jump strictly from solid surfaces)
+      const pumpKey = this.keys.has("KeyW");
       const ventKey = this.keys.has("KeyS") || this.keys.has("ArrowDown");
       const leftKey = this.keys.has("KeyA") || this.keys.has("ArrowLeft");
       const rightKey = this.keys.has("KeyD") || this.keys.has("ArrowRight");
@@ -1056,54 +1089,81 @@
         this.addFloatingText(W / 2, 165, `LEAGUE ${this.league} REACHED!`, "#ffe08c", 30);
       }
 
-      // 5. Diver Player Physics (gravity + jump buffer + suit buoyancy + swim thrust)
+      // 5. Realistic Platformer Gravity, Vertical Velocity & Solid Surface Collisions
       const p = this.player;
-      p.jumpBuffer = Math.max(0, p.jumpBuffer - dt);
-      p.coyoteTimer = p.grounded ? 0.12 : Math.max(0, p.coyoteTimer - dt);
+      const wasGrounded = p.grounded;
+      const prevBottom = p.y + p.height / 2;
 
-      // Execute buffered jump as soon as grounded or within coyote window
-      if (p.jumpBuffer > 0 && (p.grounded || p.coyoteTimer > 0)) {
+      p.jumpBuffer = Math.max(0, p.jumpBuffer - dt);
+      p.coyoteTimer = wasGrounded ? 0.09 : Math.max(0, p.coyoteTimer - dt);
+
+      // Buffered jump fires ONLY when grounded (or brief coyote grace) & jumpsUsed === 0
+      if (p.jumpBuffer > 0 && (wasGrounded || p.coyoteTimer > 0) && p.jumpsUsed === 0) {
         this.tryJump();
       }
 
-      // Downward underwater gravity
-      let ay = p.gravity;
-      // Manometer pressure provides natural upward buoyancy (balanced at ~56 PSI)
-      ay -= (this.pressure / 100) * 1020;
-      // Continuous swim thrust while holding Space / Up / W
-      if (this.isPumping) ay -= p.swimThrust * 0.48;
-      if (this.isVenting) ay += p.swimThrust * 0.42;
-
-      p.vy += ay * dt;
-      // Gentle underwater drag keeps jumps snappy and swimming controllable
-      p.vy *= Math.pow(p.vy < 0 ? 0.32 : 0.16, dt);
-      p.vy = clamp(p.vy, -480, 360);
+      // Consistent natural gravity (slightly stronger on descent for crisp, weighty arcs)
+      const grav = p.vy > 0 ? p.gravity * p.fallGravityMult : p.gravity;
+      // Optional crisp fast-fall when actively pressing Down / Vent while airborne
+      const downAccel = !wasGrounded && ventKey ? 520 : 0;
+      p.vy += (grav + downAccel) * dt;
+      // Clamp to realistic terminal fall speed
+      p.vy = Math.min(p.vy, p.maxFallSpeed);
       p.y += p.vy * dt;
 
-      // Keep player strictly within top & bottom game screen boundaries
+      // Top screen ceiling boundary
       const topLimit = HUD_H + p.height / 2 + 10;
-      const floorY = DECK_Y - 12 - p.height / 2;
       if (p.y < topLimit) {
         p.y = topLimit;
         if (p.vy < 0) p.vy = 0;
       }
-      if (p.y >= floorY) {
-        if (!p.grounded && p.vy > 110) {
-          this.spawnBurst(p.x, DECK_Y - 16, "rgba(138, 248, 242, 0.72)", 6, 75);
+
+      // Resolve solid surface landings (raised wooden platforms + seabed deck floor)
+      const nextBottom = p.y + p.height / 2;
+      const footHalfW = p.width * 0.36;
+      const footLeft = p.x - footHalfW;
+      const footRight = p.x + footHalfW;
+      let landedOnSolid = false;
+
+      if (p.vy >= 0) {
+        const platforms = this.getSolidPlatforms();
+        for (const plat of platforms) {
+          const overlapsX = footRight > plat.x && footLeft < plat.x + plat.w;
+          // Swept landing check so fast falls never tunnel through solid platforms
+          if (overlapsX && prevBottom <= plat.y + 8 && nextBottom >= plat.y) {
+            if (!wasGrounded && p.vy > 180) {
+              this.spawnBurst(p.x, plat.y, "rgba(148, 255, 248, 0.72)", 6, 70);
+            }
+            p.y = plat.y - p.height / 2;
+            p.vy = 0;
+            landedOnSolid = true;
+            break;
+          }
         }
-        p.y = floorY;
-        p.vy = 0;
-        p.grounded = true;
-      } else {
-        p.grounded = false;
       }
 
-      // Dynamic pitch & limb animation cycle
+      // Solid seabed deck floor boundary (always catches the falling player)
+      const floorTop = DECK_Y - 12;
+      if (!landedOnSolid && p.y + p.height / 2 >= floorTop) {
+        if (!wasGrounded && p.vy > 180) {
+          this.spawnBurst(p.x, floorTop - 2, "rgba(138, 248, 242, 0.72)", 7, 80);
+        }
+        p.y = floorTop - p.height / 2;
+        p.vy = 0;
+        landedOnSolid = true;
+      }
+
+      p.grounded = landedOnSolid;
+      if (landedOnSolid) {
+        p.jumpsUsed = 0; // Reset jump ONLY after physically landing on a solid surface
+      }
+
+      // Dynamic pitch & limb animation cycle (ground stride vs airborne jump/fall pose)
       const targetPitch = p.grounded
         ? clamp(p.vx * 0.00028, -0.09, 0.09)
-        : clamp(p.vy * 0.00075 * p.facing + p.vx * 0.00055, -0.28, 0.28);
-      p.pitch = lerp(p.pitch, targetPitch, dt * 9);
-      const animRate = p.grounded ? (Math.abs(p.vx) > 25 ? 10 : 2.2) : (this.isPumping ? 11.5 : 5.5);
+        : clamp(p.vy * 0.00045 * p.facing, -0.22, 0.22);
+      p.pitch = lerp(p.pitch, targetPitch, dt * 10);
+      const animRate = p.grounded ? (Math.abs(p.vx) > 25 ? 11 : 1.8) : 4.2;
       p.swimCycle += dt * animRate;
 
       // Occasional helmet air-valve bubbles
@@ -1784,61 +1844,60 @@
     }
 
     drawPlatformerLedges(ctx, pal) {
-      // Crisp, flat-topped foreground sunken-deck planks with aqua rim-light
-      // giving unmistakable platformer depth and structure along the lower stage!
-      const segW = 320;
-      const scroll = (this.worldScroll * 0.56) % segW;
-      const startSeg = Math.floor((this.worldScroll * 0.56) / segW) - 1;
-      const count = Math.ceil(W / segW) + 3;
+      // Solid sunken-deck platforms drawn from the exact same physics array (getSolidPlatforms)
+      const platforms = this.getSolidPlatforms();
 
       ctx.save();
-      for (let i = 0; i < count; i++) {
-        const idx = startSeg + i;
-        const x = i * segW - scroll;
-        const ledgeW = 148 + (Math.abs(idx * 37) % 52);
-        const y = DECK_Y - 34 - (Math.abs(idx) % 2) * 20;
+      // Continuous solid seabed deck surface along DECK_Y - 12
+      ctx.fillStyle = "#062535";
+      ctx.fillRect(0, DECK_Y - 12, W, 14);
+      ctx.fillStyle = pal.storm > 0.5 ? "rgba(82, 224, 218, 0.5)" : "rgba(128, 250, 242, 0.65)";
+      ctx.fillRect(0, DECK_Y - 12, W, 3);
 
-        // Vertical timber pilings descending beneath the ledge
+      for (const plat of platforms) {
+        const { idx, x, y, w, h } = plat;
+
+        // Vertical timber pilings descending beneath the solid ledge
         ctx.fillStyle = "#041b2a";
-        ctx.fillRect(x + 22, y + 14, 14, DECK_Y - y);
-        ctx.fillRect(x + ledgeW - 36, y + 14, 14, DECK_Y - y);
+        ctx.fillRect(x + 14, y + h - 3, 14, DECK_Y - y);
+        ctx.fillRect(x + w - 28, y + h - 3, 14, DECK_Y - y);
 
         // Diagonal cross-brace truss
         ctx.strokeStyle = "rgba(18, 86, 98, 0.58)";
         ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.moveTo(x + 30, y + 16);
-        ctx.lineTo(x + ledgeW - 30, DECK_Y - 6);
+        ctx.moveTo(x + 22, y + h - 1);
+        ctx.lineTo(x + w - 22, DECK_Y - 10);
         ctx.stroke();
 
-        // Main flat plank platform body
-        const pg = ctx.createLinearGradient(0, y, 0, y + 18);
-        pg.addColorStop(0, "#156474");
-        pg.addColorStop(0.35, "#0b3d4f");
+        // Main flat solid plank platform body
+        const pg = ctx.createLinearGradient(0, y, 0, y + h);
+        pg.addColorStop(0, "#197888");
+        pg.addColorStop(0.35, "#0d4658");
         pg.addColorStop(1, "#041b29");
         ctx.fillStyle = pg;
-        roundRectPath(ctx, x + 8, y, ledgeW, 17, 4);
+        roundRectPath(ctx, x, y, w, h, 4);
         ctx.fill();
 
-        // Crisp glowing aqua top walkable rim-light (classic underwater platformer read!)
-        ctx.fillStyle = pal.storm > 0.5 ? "rgba(92, 232, 224, 0.72)" : "rgba(148, 255, 248, 0.82)";
-        ctx.fillRect(x + 12, y, ledgeW - 8, 3);
+        // Crisp glowing aqua top walkable surface highlight
+        ctx.fillStyle = pal.storm > 0.5 ? "rgba(104, 238, 230, 0.85)" : "rgba(176, 255, 250, 0.95)";
+        ctx.fillRect(x + 4, y, w - 8, 3.5);
 
-        // Plank seam ticks & tiny glowing coral tuft on corner
-        ctx.strokeStyle = "rgba(3, 16, 26, 0.7)";
+        // Plank seam ticks
+        ctx.strokeStyle = "rgba(3, 16, 26, 0.72)";
         ctx.lineWidth = 1.6;
-        for (let sx = x + 38; sx < x + ledgeW - 6; sx += 30) {
+        for (let sx = x + 30; sx < x + w - 6; sx += 30) {
           ctx.beginPath();
           ctx.moveTo(sx, y + 2);
-          ctx.lineTo(sx, y + 16);
+          ctx.lineTo(sx, y + h - 1);
           ctx.stroke();
         }
 
         // Tiny glowing teal anemone / coral accent
         ctx.fillStyle = idx % 2 === 0 ? "rgba(62, 236, 226, 0.72)" : "rgba(46, 198, 192, 0.65)";
         ctx.beginPath();
-        ctx.arc(x + 26, y - 2, 4.5, Math.PI, 0);
-        ctx.arc(x + 33, y - 1, 3.5, Math.PI, 0);
+        ctx.arc(x + 18, y - 2, 4.5, Math.PI, 0);
+        ctx.arc(x + 25, y - 1, 3.5, Math.PI, 0);
         ctx.fill();
       }
       ctx.restore();
@@ -2405,7 +2464,7 @@
         ctx,
         UI.pumpBtn,
         "PUMP ▲",
-        "W / ↑ / SPACE",
+        "W / HOLD CLICK",
         this.isPumping,
         "#1aa3ad",
         "#0b4252"
@@ -2611,7 +2670,7 @@
           ? `● IN TRIM  ·  COMBO ×${this.combo}`
           : this.pressure > this.targetCenter
           ? "▲ TOO HIGH · VENT (S / ↓)"
-          : "▼ TOO LOW · PUMP (W / ↑)",
+          : "▼ TOO LOW · PUMP (W / CLICK)",
         tx + 2,
         gy + gh - 18
       );
@@ -2755,7 +2814,7 @@
 
       ctx.font = "700 14px ui-monospace, Consolas, monospace";
       ctx.fillStyle = "#72f6ec";
-      ctx.fillText("HIGH PSI: RISE OVER MINES   ·   LOW PSI: DUCK UNDER JELLYFISH", cx, cy0 + 144);
+      ctx.fillText("JUMP ON SOLID LEDGES   ·   BALANCE BOILER PSI WITH W / S", cx, cy0 + 144);
 
       this.drawOverlayBtn(ctx, UI.startBtn, "LAUNCH EXPEDITION", "#1fb0b5", "#094858");
     }
