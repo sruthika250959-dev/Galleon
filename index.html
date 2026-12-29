@@ -3,21 +3,89 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Galleon Manometer</title>
+  <title>Galleon Manometer — Deep-Sea Expedition</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="game-shell" aria-label="Galleon Manometer">
-    <div class="cabinet-frame">
-      <span class="corner-rivet rivet-tl" aria-hidden="true"></span>
-      <span class="corner-rivet rivet-tr" aria-hidden="true"></span>
-      <span class="corner-rivet rivet-bl" aria-hidden="true"></span>
-      <span class="corner-rivet rivet-br" aria-hidden="true"></span>
+  <!-- Ambient underwater light shafts & rising bubbles -->
+  <div class="ocean-backdrop" aria-hidden="true">
+    <div class="light-ray ray-1"></div>
+    <div class="light-ray ray-2"></div>
+    <div class="light-ray ray-3"></div>
+    <span class="bubble b1"></span>
+    <span class="bubble b2"></span>
+    <span class="bubble b3"></span>
+    <span class="bubble b4"></span>
+    <span class="bubble b5"></span>
+    <span class="bubble b6"></span>
+    <span class="bubble b7"></span>
+    <span class="bubble b8"></span>
+  </div>
 
-      <canvas id="gameCanvas" width="1280" height="720" tabindex="0">
-        Your browser does not support HTML5 Canvas. Please use a modern browser to play Galleon Manometer.
-      </canvas>
-    </div>
+  <main class="app-shell" aria-label="Galleon Manometer Game Interface">
+    <!-- Title & Subtitle Header -->
+    <header class="game-header">
+      <div class="brand-crest" aria-hidden="true">
+        <svg viewBox="0 0 40 40" width="32" height="32" fill="none">
+          <circle cx="20" cy="20" r="17" stroke="currentColor" stroke-width="2" opacity="0.65"/>
+          <circle cx="20" cy="20" r="12" stroke="currentColor" stroke-width="1.4" stroke-dasharray="3 3" opacity="0.55"/>
+          <path d="M20 7V31M13 13H27M11 23C11 28 15 31 20 31C25 31 29 28 29 23" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="20" cy="8.5" r="2.2" fill="currentColor"/>
+        </svg>
+      </div>
+      <div class="title-block">
+        <h1 class="game-title">GALLEON MANOMETER</h1>
+        <p class="game-subtitle">Deep-Sea Sunken Galleon · Steam &amp; Pressure Expedition</p>
+      </div>
+      <div class="depth-badge" aria-hidden="true">
+        <span class="pulse-dot"></span>
+        <span>ABYSSAL HUD</span>
+      </div>
+    </header>
+
+    <!-- Game Canvas Stage -->
+    <section class="canvas-stage" aria-label="Game Canvas">
+      <div class="viewport-frame">
+        <span class="bracket br-tl" aria-hidden="true"></span>
+        <span class="bracket br-tr" aria-hidden="true"></span>
+        <span class="bracket br-bl" aria-hidden="true"></span>
+        <span class="bracket br-br" aria-hidden="true"></span>
+
+        <canvas id="gameCanvas" width="1280" height="720" tabindex="0">
+          Your browser does not support HTML5 Canvas. Please use a modern browser to play Galleon Manometer.
+        </canvas>
+      </div>
+    </section>
+
+    <!-- Compact Single-Screen Instructions Section -->
+    <section class="instructions-panel" aria-label="Game Instructions">
+      <div class="instructions-header">
+        <span class="instr-title">HOW TO NAVIGATE</span>
+        <span class="instr-goal">Hold pressure inside the glowing <strong>aqua trim band</strong> — rise above mines &amp; duck beneath abyssal currents.</span>
+      </div>
+      <ul class="controls-list">
+        <li>
+          <span class="keys"><kbd>W</kbd><kbd>↑</kbd><kbd>Space</kbd></span>
+          <span class="action">Pump PSI ▲ <small>(or Hold Click)</small></span>
+        </li>
+        <li>
+          <span class="keys"><kbd>S</kbd><kbd>↓</kbd></span>
+          <span class="action">Vent PSI ▼ <small>(or Right-Click)</small></span>
+        </li>
+        <li>
+          <span class="keys"><kbd>A</kbd><kbd>D</kbd></span>
+          <span class="action">Trim Fore / Aft</span>
+        </li>
+        <li>
+          <span class="keys"><kbd>E</kbd></span>
+          <span class="action">Relief Blast</span>
+        </li>
+        <li>
+          <span class="keys"><kbd>P</kbd><kbd>M</kbd></span>
+          <span class="action">Pause / Audio</span>
+        </li>
+      </ul>
+    </section>
   </main>
 
   <script src="game.js"></script>

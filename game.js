@@ -25,67 +25,67 @@
     GAMEOVER: "gameover",
   };
 
-  // Weather/time-of-day phases cycled smoothly as distance grows
+  // Underwater sunken-galleon depth zones cycled smoothly as distance grows
   const PHASES = [
     {
-      name: "MORNING HARBOR",
-      skyTop: [24, 68, 108],
-      skyMid: [66, 134, 168],
-      skyBot: [232, 184, 126],
-      sunColor: "#ffe4a0",
-      sunGlow: "rgba(255, 214, 120, 0.35)",
-      cloudColor: "rgba(255, 244, 224, 0.72)",
-      seaFar: [28, 96, 122],
-      seaMid: [18, 72, 98],
-      seaNear: [10, 44, 64],
-      foam: "rgba(235, 250, 250, 0.65)",
-      stars: 0,
+      name: "SUNLIT SHALLOWS",
+      skyTop: [6, 48, 76],
+      skyMid: [10, 92, 114],
+      skyBot: [18, 142, 152],
+      sunColor: "#9efbf4",
+      sunGlow: "rgba(92, 242, 232, 0.34)",
+      cloudColor: "rgba(114, 234, 232, 0.14)",
+      seaFar: [8, 66, 86],
+      seaMid: [6, 48, 66],
+      seaNear: [4, 28, 42],
+      foam: "rgba(128, 248, 242, 0.58)",
+      stars: 0.45,
       stormIntensity: 0.0,
     },
     {
-      name: "TRADE WINDS",
-      skyTop: [18, 86, 138],
-      skyMid: [54, 148, 186],
-      skyBot: [176, 226, 232],
-      sunColor: "#fff6cf",
-      sunGlow: "rgba(255, 245, 190, 0.32)",
-      cloudColor: "rgba(245, 252, 255, 0.78)",
-      seaFar: [18, 114, 138],
-      seaMid: [12, 84, 110],
-      seaNear: [7, 52, 74],
-      foam: "rgba(232, 252, 255, 0.72)",
-      stars: 0,
-      stormIntensity: 0.2,
+      name: "TEAL KELP TRENCH",
+      skyTop: [4, 34, 58],
+      skyMid: [8, 76, 94],
+      skyBot: [14, 118, 128],
+      sunColor: "#78f5ec",
+      sunGlow: "rgba(56, 224, 214, 0.30)",
+      cloudColor: "rgba(74, 210, 214, 0.12)",
+      seaFar: [7, 54, 72],
+      seaMid: [5, 38, 54],
+      seaNear: [3, 22, 34],
+      foam: "rgba(96, 242, 232, 0.52)",
+      stars: 0.65,
+      stormIntensity: 0.25,
     },
     {
-      name: "AMBER DUSK GALE",
-      skyTop: [46, 32, 68],
-      skyMid: [132, 68, 82],
-      skyBot: [234, 142, 82],
-      sunColor: "#ffb870",
-      sunGlow: "rgba(255, 148, 74, 0.38)",
-      cloudColor: "rgba(252, 196, 160, 0.48)",
-      seaFar: [48, 62, 88],
-      seaMid: [28, 42, 66],
-      seaNear: [14, 24, 42],
-      foam: "rgba(255, 224, 196, 0.52)",
-      stars: 0.35,
+      name: "TWILIGHT WRECKAGE",
+      skyTop: [3, 20, 40],
+      skyMid: [6, 48, 70],
+      skyBot: [12, 86, 102],
+      sunColor: "#54e4dc",
+      sunGlow: "rgba(42, 204, 200, 0.26)",
+      cloudColor: "rgba(62, 180, 194, 0.11)",
+      seaFar: [5, 38, 56],
+      seaMid: [4, 26, 40],
+      seaNear: [2, 16, 28],
+      foam: "rgba(82, 232, 226, 0.48)",
+      stars: 0.85,
       stormIntensity: 0.55,
     },
     {
-      name: "MIDNIGHT TEMPEST",
-      skyTop: [10, 18, 34],
-      skyMid: [20, 42, 66],
-      skyBot: [42, 82, 98],
-      sunColor: "#d8ecf4",
-      sunGlow: "rgba(160, 215, 235, 0.26)",
-      cloudColor: "rgba(70, 96, 118, 0.58)",
-      seaFar: [16, 46, 62],
-      seaMid: [10, 32, 48],
-      seaNear: [6, 18, 30],
-      foam: "rgba(182, 228, 238, 0.46)",
-      stars: 0.9,
-      stormIntensity: 0.9,
+      name: "ABYSSAL DEPTHS",
+      skyTop: [2, 12, 26],
+      skyMid: [4, 32, 50],
+      skyBot: [8, 62, 78],
+      sunColor: "#42dcd4",
+      sunGlow: "rgba(53, 224, 216, 0.24)",
+      cloudColor: "rgba(53, 210, 214, 0.10)",
+      seaFar: [4, 26, 42],
+      seaMid: [3, 18, 30],
+      seaNear: [2, 11, 20],
+      foam: "rgba(72, 228, 220, 0.44)",
+      stars: 1.0,
+      stormIntensity: 0.88,
     },
   ];
 
@@ -875,15 +875,15 @@
         this.targetWidth = lerp(this.targetWidth, 34, dt * 2.5);
       }
 
-      // Calculate ambient push from active barometric fronts
+      // Calculate ambient push from active hydro-current fronts
       let frontForce = 0;
-      let label = this.calmTimer > 0 ? "AETHER CALM" : "STEADY TRADE WIND";
+      let label = this.calmTimer > 0 ? "AETHER CALM" : "STEADY DEEP CURRENT";
       for (const f of this.fronts) {
         f.x -= this.speed * 0.85 * dt;
         const dx = Math.abs(this.ship.x - f.x);
         if (dx < f.w * 0.56) {
           frontForce += f.force;
-          label = f.type === "high" ? "HIGH-PRESSURE SQUALL ▲" : "LOW-PRESSURE VORTEX ▼";
+          label = f.type === "high" ? "THERMAL UPDRAFT ▲" : "ABYSSAL DOWNDRAFT ▼";
         }
       }
       this.fronts = this.fronts.filter((f) => f.x + f.w > -80);
@@ -1183,7 +1183,7 @@
           label: "NAVAL MINE!",
         });
       } else if (roll < 0.64) {
-        // High sky storm gull / brass drone (dodge by venting low!)
+        // Bioluminescent jellyfish drifting in upper currents (dodge by venting low!)
         const by = rand(HUD_H + 115, SEA_BASE_Y - 82);
         this.hazards.push({
           kind: "bird",
@@ -1193,10 +1193,10 @@
           hitR: 20,
           speedMult: 1.24,
           phase: rand(0, 6.28),
-          label: "SKY SQUALL!",
+          label: "JELLY STING!",
         });
       } else if (roll < 0.85) {
-        // Jagged reef spire rising on the foreground wave
+        // Jagged sunken reef / wreck timber rising on the foreground ridge
         this.hazards.push({
           kind: "reef",
           x: W + 80,
@@ -1205,10 +1205,10 @@
           hitR: 24,
           speedMult: 1.0,
           phase: 0,
-          label: "REEF IMPACT!",
+          label: "SUNKEN REEF!",
         });
       } else {
-        // Tethered floating storm balloon/lantern mid-band
+        // Tethered abyssal thermal buoy mid-band
         const by = rand(SEA_BASE_Y - 96, SEA_BASE_Y - 26);
         this.hazards.push({
           kind: "buoy",
@@ -1218,7 +1218,7 @@
           hitR: 20,
           speedMult: 0.94,
           phase: rand(0, 6.28),
-          label: "TESLA BUOY!",
+          label: "ABYSSAL BUOY!",
         });
       }
     }
@@ -1341,83 +1341,118 @@
     }
 
     drawSky(ctx, pal) {
-      const grad = ctx.createLinearGradient(0, HUD_H, 0, SEA_BASE_Y + 30);
-      grad.addColorStop(0, pal.skyTop);
-      grad.addColorStop(0.58, pal.skyMid);
-      grad.addColorStop(1, pal.skyBot);
+      // Deep underwater vertical gradient (dark blue → teal → glowing aqua near upper water)
+      const grad = ctx.createLinearGradient(0, HUD_H, 0, DECK_Y);
+      grad.addColorStop(0, pal.skyBot);
+      grad.addColorStop(0.45, pal.skyMid);
+      grad.addColorStop(1, pal.skyTop);
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, DECK_Y);
 
-      // Stars fade in during dusk/night
-      if (pal.stars > 0.05) {
-        for (const s of this.stars) {
-          const a = pal.stars * (0.45 + 0.55 * Math.sin(this.time * 2.2 + s.twinkle));
-          ctx.fillStyle = `rgba(255, 248, 224, ${a.toFixed(2)})`;
-          ctx.beginPath();
-          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-          ctx.fill();
-        }
+      // Diagonal caustic light shafts piercing from the surface above
+      ctx.save();
+      for (let i = 0; i < 6; i++) {
+        const rx = 120 + i * 215 + Math.sin(this.time * 0.45 + i * 1.4) * 32;
+        const rw = 68 + (i % 3) * 26;
+        const rg = ctx.createLinearGradient(rx, HUD_H, rx - 110, DECK_Y);
+        rg.addColorStop(0, "rgba(114, 246, 236, 0.16)");
+        rg.addColorStop(0.55, "rgba(35, 168, 178, 0.05)");
+        rg.addColorStop(1, "rgba(35, 168, 178, 0)");
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.moveTo(rx, HUD_H);
+        ctx.lineTo(rx + rw, HUD_H);
+        ctx.lineTo(rx + rw - 140, DECK_Y);
+        ctx.lineTo(rx - 140, DECK_Y);
+        ctx.closePath();
+        ctx.fill();
       }
+      ctx.restore();
 
-      // Sun / Moon with soft glow
-      const sx = W * 0.78;
-      const sy = 166;
-      const halo = ctx.createRadialGradient(sx, sy, 14, sx, sy, 128);
+      // Surface moon/sun refraction shimmer
+      const sx = W * 0.72;
+      const sy = HUD_H + 10;
+      const halo = ctx.createRadialGradient(sx, sy, 18, sx, sy, 230);
       halo.addColorStop(0, pal.sunGlow);
-      halo.addColorStop(1, "rgba(255,255,255,0)");
+      halo.addColorStop(1, "rgba(25, 145, 155, 0)");
       ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(sx, sy, 128, 0, Math.PI * 2);
+      ctx.arc(sx, sy, 230, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = pal.sunColor;
-      ctx.beginPath();
-      ctx.arc(sx, sy, 34, 0, Math.PI * 2);
-      ctx.fill();
+      // Bioluminescent drifting plankton motes
+      for (const s of this.stars) {
+        const a = (0.28 + 0.55 * pal.stars) * (0.4 + 0.6 * Math.sin(this.time * 2.1 + s.twinkle));
+        ctx.fillStyle = `rgba(114, 246, 236, ${a.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc((s.x - this.time * 8 + W * 4) % W, s.y + Math.sin(this.time + s.twinkle) * 6, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
-      // Parallax clouds
+      // Soft underwater silt clouds / mist banks
       ctx.fillStyle = pal.cloudColor;
       for (const c of this.clouds) {
         ctx.beginPath();
-        ctx.ellipse(c.x, c.y, c.w * 0.36, c.h * 0.44, 0, 0, Math.PI * 2);
-        ctx.ellipse(c.x - c.w * 0.24, c.y + 8, c.w * 0.26, c.h * 0.34, 0, 0, Math.PI * 2);
-        ctx.ellipse(c.x + c.w * 0.24, c.y + 6, c.w * 0.28, c.h * 0.36, 0, 0, Math.PI * 2);
+        ctx.ellipse(c.x, c.y, c.w * 0.44, c.h * 0.36, 0, 0, Math.PI * 2);
+        ctx.ellipse(c.x - c.w * 0.28, c.y + 6, c.w * 0.28, c.h * 0.26, 0, 0, Math.PI * 2);
+        ctx.ellipse(c.x + c.w * 0.28, c.y + 5, c.w * 0.3, c.h * 0.28, 0, 0, Math.PI * 2);
         ctx.fill();
       }
     }
 
     drawIslands(ctx, pal) {
+      // Distant sunken galleon wrecks, sea mounts & swaying kelp silhouettes
       ctx.save();
       for (const isl of this.islands) {
-        const y = SEA_BASE_Y - 12;
-        ctx.fillStyle = pal.storm > 0.55 ? "#162a34" : "#2d555e";
+        const y = SEA_BASE_Y - 6;
+        ctx.fillStyle = pal.storm > 0.5 ? "#062030" : "#092f40";
         ctx.beginPath();
-        ctx.moveTo(isl.x, y + 8);
-        ctx.quadraticCurveTo(isl.x + isl.w * 0.32, y - isl.h, isl.x + isl.w * 0.55, y - isl.h * 0.72);
-        ctx.quadraticCurveTo(isl.x + isl.w * 0.78, y - isl.h * 0.92, isl.x + isl.w, y + 8);
+        ctx.moveTo(isl.x, y + 12);
+        ctx.quadraticCurveTo(isl.x + isl.w * 0.3, y - isl.h * 0.92, isl.x + isl.w * 0.56, y - isl.h * 0.65);
+        ctx.quadraticCurveTo(isl.x + isl.w * 0.8, y - isl.h * 0.86, isl.x + isl.w, y + 12);
         ctx.closePath();
         ctx.fill();
 
+        // Swaying kelp fronds along ridge
+        ctx.strokeStyle = "rgba(25, 138, 146, 0.45)";
+        ctx.lineWidth = 3;
+        ctx.lineCap = "round";
+        for (let k = 0; k < 3; k++) {
+          const kx = isl.x + 28 + k * 42;
+          const sway = Math.sin(this.time * 1.8 + k + isl.x * 0.01) * 10;
+          ctx.beginPath();
+          ctx.moveTo(kx, y + 4);
+          ctx.quadraticCurveTo(kx + sway, y - 34, kx - sway * 0.6, y - 66);
+          ctx.stroke();
+        }
+
+        // Sunken Galleon Mast & Glowing Beacon Silhouette
         if (isl.lighthouse) {
           const lx = isl.x + isl.w * 0.48;
-          const ly = y - isl.h * 0.8;
-          ctx.fillStyle = "#e8dfc8";
-          ctx.fillRect(lx - 5, ly - 32, 10, 34);
-          ctx.fillStyle = "#b84434";
-          ctx.fillRect(lx - 5, ly - 22, 10, 8);
-          ctx.fillStyle = "#ffdd88";
+          const ly = y - isl.h * 0.6;
+          ctx.save();
+          ctx.translate(lx, ly);
+          ctx.rotate(-0.18);
+          // Tilted broken wreck hull
+          ctx.fillStyle = "#082738";
           ctx.beginPath();
-          ctx.arc(lx, ly - 34, 4, 0, Math.PI * 2);
-          ctx.fill();
-          // Rotating beam
-          const beamW = 80 + Math.sin(this.time * 2.2) * 50;
-          ctx.fillStyle = "rgba(255, 232, 150, 0.14)";
-          ctx.beginPath();
-          ctx.moveTo(lx, ly - 34);
-          ctx.lineTo(lx - beamW, ly - 52);
-          ctx.lineTo(lx - beamW, ly - 16);
+          ctx.moveTo(-42, -4);
+          ctx.lineTo(38, -8);
+          ctx.lineTo(28, 18);
+          ctx.lineTo(-32, 18);
           ctx.closePath();
           ctx.fill();
+          // Broken mast & cross-yard
+          ctx.fillRect(-3, -58, 6, 56);
+          ctx.fillRect(-20, -38, 40, 4);
+          // Eerie aqua lantern glow inside the sunken wreck
+          const pulse = 0.55 + 0.45 * Math.sin(this.time * 2.6 + lx * 0.01);
+          ctx.fillStyle = `rgba(114, 246, 236, ${pulse})`;
+          ctx.beginPath();
+          ctx.arc(14, 4, 4, 0, Math.PI * 2);
+          ctx.arc(-8, 5, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
         }
       }
       ctx.restore();
@@ -1522,7 +1557,7 @@
       }
 
       // Rigging cables
-      ctx.strokeStyle = "rgba(42, 26, 16, 0.72)";
+      ctx.strokeStyle = "rgba(12, 48, 62, 0.82)";
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(-26, -82);
@@ -1533,36 +1568,39 @@
       ctx.lineTo(-58, -22);
       ctx.stroke();
 
-      // Rear Mast & Main Mast
-      ctx.fillStyle = "#5c361d";
+      // Rear Mast & Main Mast (oxidized teal sunken-oak timber)
+      ctx.fillStyle = "#164656";
       ctx.fillRect(-30, -92, 6, 78);
       ctx.fillRect(10, -80, 6, 66);
 
-      // Brass smokestack / boiler vent
-      ctx.fillStyle = "#3a2d24";
+      // Verdigris Pressure Stack / Hydro Vent
+      ctx.fillStyle = "#0b2e3d";
       ctx.fillRect(10, -68, 12, 34);
-      ctx.fillStyle = this.pressure > 82 ? "#e8543d" : "#d8a448";
+      ctx.fillStyle = this.pressure > 82 ? "#ff6854" : "#3ee8e0";
       ctx.fillRect(8, -70, 16, 6);
 
-      // Billowing Cloth Sails (respond directly to manometer pressure!)
+      // Billowing Translucent Aqua-Canvas Sails
       const b = s.sailBillow;
       const drawSail = (mx, topY, botY, width) => {
-        ctx.fillStyle = "#f4e9d0";
+        const sg = ctx.createLinearGradient(mx, topY, mx + width * 0.9, botY);
+        sg.addColorStop(0, "rgba(182, 250, 246, 0.88)");
+        sg.addColorStop(1, "rgba(42, 174, 178, 0.72)");
+        ctx.fillStyle = sg;
         ctx.beginPath();
         ctx.moveTo(mx, topY);
         ctx.quadraticCurveTo(mx + width * b, (topY + botY) * 0.5, mx, botY);
         ctx.quadraticCurveTo(mx + width * 0.25 * b, (topY + botY) * 0.5, mx, topY);
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = "#b89f74";
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = "#5ee6df";
+        ctx.lineWidth = 1.5;
         ctx.stroke();
       };
       drawSail(-24, -84, -28, 44);
       drawSail(16, -72, -30, 32);
 
-      // Red Pennant Flag waving at top mast
-      ctx.fillStyle = this.inTrim ? "#38c69a" : "#d84836";
+      // Pennant Flag glowing aqua when in trim
+      ctx.fillStyle = this.inTrim ? "#6bf7ea" : "#ff705c";
       ctx.beginPath();
       ctx.moveTo(-27, -92);
       ctx.lineTo(-52 - Math.sin(this.time * 10) * 4, -86);
@@ -1571,18 +1609,18 @@
       ctx.fill();
 
       // Bowsprit
-      ctx.strokeStyle = "#6c4223";
+      ctx.strokeStyle = "#1d5d6b";
       ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.moveTo(42, -10);
       ctx.lineTo(74, -25);
       ctx.stroke();
 
-      // Hull body (rich mahogany galleon silhouette)
+      // Hull body (deep weathered sea-blue & verdigris sunken galleon)
       const hullGrad = ctx.createLinearGradient(0, -28, 0, 22);
-      hullGrad.addColorStop(0, "#7b4826");
-      hullGrad.addColorStop(0.55, "#593118");
-      hullGrad.addColorStop(1, "#331a0c");
+      hullGrad.addColorStop(0, "#1d6070");
+      hullGrad.addColorStop(0.55, "#0e3e52");
+      hullGrad.addColorStop(1, "#061e2e");
       ctx.fillStyle = hullGrad;
       ctx.beginPath();
       ctx.moveTo(-60, -26);
@@ -1595,40 +1633,40 @@
       ctx.quadraticCurveTo(-58, 12, -60, -26);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = "#261208";
+      ctx.strokeStyle = "#04121d";
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Brass Trim Band along Hull
-      ctx.strokeStyle = this.inTrim ? "#ffe28a" : "#c89038";
+      // Aqua Bioluminescent Trim Band along Hull
+      ctx.strokeStyle = this.inTrim ? "#9efffa" : "#2ebcb8";
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(-54, -4);
       ctx.lineTo(44, -6);
       ctx.stroke();
 
-      // Gunports with warm boiler glow proportional to pressure
-      const glowHue = this.pressure > 82 ? "#ff5238" : "#ffae42";
+      // Portholes with glowing aqua steam-lantern light
+      const glowHue = this.pressure > 82 ? "#ff6854" : "#72f6ec";
       for (let i = -28; i <= 26; i += 18) {
-        ctx.fillStyle = "#1c0f08";
+        ctx.fillStyle = "#04131f";
         ctx.fillRect(i - 4, 2, 8, 8);
         ctx.fillStyle = glowHue;
-        ctx.globalAlpha = 0.25 + (this.pressure / 100) * 0.72;
+        ctx.globalAlpha = 0.35 + (this.pressure / 100) * 0.65;
         ctx.fillRect(i - 2, 4, 4, 4);
         ctx.globalAlpha = 1;
       }
 
-      // Stern Lantern
-      ctx.fillStyle = this.inTrim ? "#9effcf" : "#ffd87a";
+      // Stern Lantern with glowing aura
+      ctx.fillStyle = this.inTrim ? "#c9fffb" : "#62ece4";
       ctx.beginPath();
-      ctx.arc(-56, -32, 4.5, 0, Math.PI * 2);
+      ctx.arc(-56, -32, 4.8, 0, Math.PI * 2);
       ctx.fill();
 
-      // Diegetic Mini Pressure Wheel on the deck
+      // Diegetic Mini Aqua Pressure Wheel on the deck
       ctx.save();
       ctx.translate(-8, -18);
       ctx.rotate(s.wheelAngle);
-      ctx.strokeStyle = "#e0b052";
+      ctx.strokeStyle = "#62f0e6";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(0, 0, 8, 0, Math.PI * 2);
@@ -1673,26 +1711,36 @@
           ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
           ctx.fill();
         } else if (h.kind === "bird") {
-          // Dark Storm Gull / Squall Drone
-          const flap = Math.sin(this.time * 14 + h.phase) * 14;
-          ctx.strokeStyle = "#1e2734";
-          ctx.lineWidth = 5;
-          ctx.lineCap = "round";
+          // Bioluminescent Jellyfish drifting in upper currents
+          const pulse = Math.sin(this.time * 6 + h.phase);
+          const bellW = 19 + pulse * 3;
+          const bellH = 14 - pulse * 2;
+          // Trailing stinging tentacles
+          ctx.strokeStyle = "rgba(114, 246, 236, 0.75)";
+          ctx.lineWidth = 2.2;
+          for (let t = -12; t <= 12; t += 6) {
+            ctx.beginPath();
+            ctx.moveTo(t, 4);
+            ctx.quadraticCurveTo(t + pulse * 6, 16, t - pulse * 4, 28);
+            ctx.stroke();
+          }
+          // Glowing translucent bell
+          const jg = ctx.createRadialGradient(0, -4, 2, 0, 0, bellW);
+          jg.addColorStop(0, "rgba(255, 134, 152, 0.92)");
+          jg.addColorStop(0.65, "rgba(218, 72, 108, 0.78)");
+          jg.addColorStop(1, "rgba(56, 210, 214, 0.55)");
+          ctx.fillStyle = jg;
           ctx.beginPath();
-          ctx.moveTo(-24, flap);
-          ctx.quadraticCurveTo(-8, -12, 0, 0);
-          ctx.quadraticCurveTo(8, -12, 24, flap);
-          ctx.stroke();
-          ctx.fillStyle = "#d95b43";
-          ctx.beginPath();
-          ctx.arc(0, 0, 8, 0, Math.PI * 2);
+          ctx.ellipse(0, 0, bellW, bellH, 0, Math.PI, 0, false);
+          ctx.quadraticCurveTo(0, 8, -bellW, 0);
+          ctx.closePath();
           ctx.fill();
-          ctx.fillStyle = "#ffe58a";
-          ctx.beginPath();
-          ctx.moveTo(-7, -1); ctx.lineTo(-16, 2); ctx.lineTo(-7, 5); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = "#8efcf4";
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
         } else if (h.kind === "reef") {
-          // Jagged Sea Crag
-          ctx.fillStyle = "#2b3840";
+          // Jagged Sunken Reef / Coral Crag
+          ctx.fillStyle = "#0a3342";
           ctx.beginPath();
           ctx.moveTo(-28, 30);
           ctx.lineTo(-16, -24);
@@ -1702,19 +1750,19 @@
           ctx.lineTo(30, 30);
           ctx.closePath();
           ctx.fill();
-          ctx.strokeStyle = "rgba(210, 238, 242, 0.35)";
+          ctx.strokeStyle = "rgba(92, 232, 224, 0.52)";
           ctx.lineWidth = 2;
           ctx.stroke();
         } else if (h.kind === "buoy") {
-          // Floating Tesla Storm Buoy
-          ctx.fillStyle = "#5c2a2a";
+          // Tethered Abyssal Thermal Buoy
+          ctx.fillStyle = "#0e3d4f";
           ctx.beginPath();
           ctx.arc(0, 0, 17, 0, Math.PI * 2);
           ctx.fill();
-          ctx.strokeStyle = "#d9a44a";
+          ctx.strokeStyle = "#48e2da";
           ctx.lineWidth = 3;
           ctx.stroke();
-          ctx.fillStyle = "#ffec7a";
+          ctx.fillStyle = "#ff8566";
           ctx.beginPath();
           ctx.arc(0, 0, 6 + Math.sin(this.time * 12) * 2, 0, Math.PI * 2);
           ctx.fill();
@@ -1798,31 +1846,31 @@
     }
 
     // -----------------------------------------------------------------
-    // Lower Brass Instrument Deck & Signature Manometer Gauge
+    // Lower Deep-Sea Teal & Aqua Manometer Console
     // -----------------------------------------------------------------
     drawInstrumentDeck(ctx) {
       const h = H - DECK_Y;
-      // Dark mahogany & riveted brass control panel
+      // Dark abyssal blue & teal riveted console
       const deckGrad = ctx.createLinearGradient(0, DECK_Y, 0, H);
-      deckGrad.addColorStop(0, "#4a2e1a");
-      deckGrad.addColorStop(0.08, "#2d1a0f");
-      deckGrad.addColorStop(1, "#180d07");
+      deckGrad.addColorStop(0, "#0a3346");
+      deckGrad.addColorStop(0.12, "#062133");
+      deckGrad.addColorStop(1, "#030f1a");
       ctx.fillStyle = deckGrad;
       ctx.fillRect(0, DECK_Y, W, h);
 
-      // Top brass rail separator
+      // Top glowing aqua-teal rail separator
       const railGrad = ctx.createLinearGradient(0, DECK_Y, 0, DECK_Y + 12);
-      railGrad.addColorStop(0, "#f5d78e");
-      railGrad.addColorStop(0.5, "#b8822e");
-      railGrad.addColorStop(1, "#4f3210");
+      railGrad.addColorStop(0, "#72f6ec");
+      railGrad.addColorStop(0.45, "#198996");
+      railGrad.addColorStop(1, "#083040");
       ctx.fillStyle = railGrad;
-      ctx.fillRect(0, DECK_Y, W, 10);
+      ctx.fillRect(0, DECK_Y, W, 9);
 
-      // Decorative rivets
+      // Decorative aqua-lit rivets
       for (let rx = 28; rx < W; rx += 64) {
-        ctx.fillStyle = "#d9ab56";
-        ctx.beginPath(); ctx.arc(rx, DECK_Y + 20, 3, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(rx, H - 14, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#35e0d8";
+        ctx.beginPath(); ctx.arc(rx, DECK_Y + 20, 2.8, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(rx, H - 14, 2.8, 0, Math.PI * 2); ctx.fill();
       }
 
       // 1. Left Control Buttons: PUMP & VENT
@@ -1832,8 +1880,8 @@
         "PUMP ▲",
         "W / ↑ / SPACE",
         this.isPumping,
-        "#e08b36",
-        "#6e3410"
+        "#1aa3ad",
+        "#0b4252"
       );
       this.drawConsoleButton(
         ctx,
@@ -1841,11 +1889,11 @@
         "VENT ▼",
         "S / ↓ / R-CLICK",
         this.isVenting,
-        "#46aeb8",
-        "#15464c"
+        "#187ca0",
+        "#082b42"
       );
 
-      // 2. Centerpiece: Glass U-Tube Manometer + Horizontal Scale + Sweet Spot Band
+      // 2. Centerpiece: Glass Manometer Tube + Aqua Sweet Spot Band
       this.drawManometerCenter(ctx);
 
       // 3. Right Control: Emergency Relief Valve
@@ -1857,8 +1905,8 @@
         ready ? "RELIEF" : `${this.reliefCooldown.toFixed(1)}s`,
         ready ? "KEY [E] · CLEAR" : "RECHARGING",
         this.reliefFlash > 0.25,
-        ready ? "#47b59a" : "#5a5a5a",
-        ready ? "#1c4a3e" : "#2e2e2e",
+        ready ? "#27b5ad" : "#2e4852",
+        ready ? "#0b464a" : "#15252e",
         cdFrac
       );
     }
@@ -1867,37 +1915,37 @@
       ctx.save();
       const pressY = active ? 3 : 0;
 
-      // Brass recess shadow
-      ctx.fillStyle = "#120905";
+      // Recess shadow
+      ctx.fillStyle = "#020a12";
       roundRectPath(ctx, r.x - 4, r.y - 4, r.w + 8, r.h + 8, 16);
       ctx.fill();
 
-      // Main button plate
+      // Main glass-teal button plate
       const g = ctx.createLinearGradient(0, r.y + pressY, 0, r.y + r.h + pressY);
-      g.addColorStop(0, active ? "#ffe6a8" : topCol);
-      g.addColorStop(1, botCol);
+      g.addColorStop(0, active ? "#9efbf4" : topCol);
+      g.addColorStop(1, active ? "#1a8f96" : botCol);
       ctx.fillStyle = g;
       roundRectPath(ctx, r.x, r.y + pressY, r.w, r.h - pressY, 12);
       ctx.fill();
 
       // Cooldown fill bar if provided
       if (progress > 0) {
-        ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+        ctx.fillStyle = "rgba(2, 12, 20, 0.56)";
         roundRectPath(ctx, r.x, r.y + pressY, r.w * progress, r.h - pressY, 12);
         ctx.fill();
       }
 
-      ctx.strokeStyle = active ? "#fff2c6" : "#d9ab56";
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = active ? "#e0fffd" : "#4ee8e0";
+      ctx.lineWidth = 2.6;
       roundRectPath(ctx, r.x, r.y + pressY, r.w, r.h - pressY, 12);
       ctx.stroke();
 
       ctx.textAlign = "center";
-      ctx.fillStyle = active ? "#2b1608" : "#fff4dc";
+      ctx.fillStyle = active ? "#04222c" : "#ebfffd";
       ctx.font = "800 22px Georgia, serif";
       ctx.fillText(title, r.x + r.w / 2, r.y + pressY + 52);
 
-      ctx.fillStyle = active ? "#472914" : "rgba(255, 240, 206, 0.82)";
+      ctx.fillStyle = active ? "#0a3c4a" : "rgba(182, 246, 244, 0.85)";
       ctx.font = "700 13px 'Trebuchet MS', sans-serif";
       ctx.fillText(sub, r.x + r.w / 2, r.y + pressY + 84);
       ctx.restore();
@@ -1909,29 +1957,29 @@
       const gw = 492;
       const gh = 156;
 
-      // Brass instrument housing plate
-      ctx.fillStyle = "#160d07";
+      // Deep-sea instrument housing plate
+      ctx.fillStyle = "#020b14";
       roundRectPath(ctx, gx - 6, gy - 6, gw + 12, gh + 12, 16);
       ctx.fill();
       const bg = ctx.createLinearGradient(0, gy, 0, gy + gh);
-      bg.addColorStop(0, "#3d2817");
-      bg.addColorStop(1, "#1e120a");
+      bg.addColorStop(0, "#093345");
+      bg.addColorStop(1, "#041826");
       ctx.fillStyle = bg;
       roundRectPath(ctx, gx, gy, gw, gh, 12);
       ctx.fill();
-      ctx.strokeStyle = this.inTrim ? "#5ce0ad" : this.pressure > 82 || this.pressure < 18 ? "#ff684a" : "#d6a44b";
+      ctx.strokeStyle = this.inTrim ? "#72f6ec" : this.pressure > 82 || this.pressure < 18 ? "#ff6854" : "#22a8ae";
       ctx.lineWidth = 3;
       roundRectPath(ctx, gx, gy, gw, gh, 12);
       ctx.stroke();
 
-      // Title + Ambient Barometer Status
+      // Title + Ambient Current Status
       ctx.font = "800 13px Georgia, serif";
       ctx.textAlign = "left";
-      ctx.fillStyle = "#f2cf84";
+      ctx.fillStyle = "#a6fff9";
       ctx.fillText("STEAM MANOMETER · ΔP", gx + 20, gy + 26);
 
       ctx.textAlign = "right";
-      ctx.fillStyle = this.calmTimer > 0 ? "#88f4ff" : this.ambientForce > 9 ? "#ffb46a" : this.ambientForce < -9 ? "#82ebf5" : "#cfd6c4";
+      ctx.fillStyle = this.calmTimer > 0 ? "#b8fffb" : this.ambientForce > 9 ? "#ffd18c" : this.ambientForce < -9 ? "#72f6ec" : "#89c9ce";
       ctx.font = "700 12px 'Trebuchet MS', sans-serif";
       ctx.fillText(this.ambientLabel, gx + gw - 20, gy + 26);
 
@@ -1942,41 +1990,41 @@
       const th = 42;
 
       // Tube dark interior
-      ctx.fillStyle = "#0e1518";
+      ctx.fillStyle = "#03101a";
       roundRectPath(ctx, tx, ty, tw, th, 21);
       ctx.fill();
 
-      // Red danger caps on left (stall) and right (overpressure)
-      ctx.fillStyle = "rgba(217, 68, 54, 0.35)";
+      // Danger caps on left (stall) and right (overpressure)
+      ctx.fillStyle = "rgba(255, 88, 72, 0.30)";
       roundRectPath(ctx, tx, ty, tw * 0.16, th, 21);
       ctx.fill();
       roundRectPath(ctx, tx + tw * 0.84, ty, tw * 0.16, th, 21);
       ctx.fill();
 
-      // Moving Green "TRIM" Sweet-Spot Band
+      // Moving Glowing Aqua "TRIM" Sweet-Spot Band
       const bStart = clamp((this.targetCenter - this.targetWidth / 2) / 100, 0, 1);
       const bEnd = clamp((this.targetCenter + this.targetWidth / 2) / 100, 0, 1);
       const bandX = tx + tw * bStart;
       const bandW = tw * (bEnd - bStart);
-      ctx.fillStyle = this.inTrim ? "rgba(72, 224, 162, 0.38)" : "rgba(72, 224, 162, 0.22)";
+      ctx.fillStyle = this.inTrim ? "rgba(53, 224, 216, 0.38)" : "rgba(53, 224, 216, 0.20)";
       ctx.fillRect(bandX, ty + 2, bandW, th - 4);
-      ctx.strokeStyle = this.inTrim ? "#7affc8" : "#44ba8a";
+      ctx.strokeStyle = this.inTrim ? "#a8fffa" : "#2bc9c4";
       ctx.lineWidth = 2;
       ctx.strokeRect(bandX, ty + 2, bandW, th - 4);
 
-      // Pressurized Mercury / Amber Liquid Column
+      // Pressurized Aqua/Teal Liquid Column
       const fillFrac = clamp(this.displayPressure / 100, 0, 1);
       const fillW = Math.max(12, tw * fillFrac);
       const liqGrad = ctx.createLinearGradient(tx, ty, tx + fillW, ty);
       if (this.pressure > 82 || this.pressure < 18) {
-        liqGrad.addColorStop(0, "#b83226");
-        liqGrad.addColorStop(1, "#ff7854");
+        liqGrad.addColorStop(0, "#a82d26");
+        liqGrad.addColorStop(1, "#ff785e");
       } else if (this.inTrim) {
-        liqGrad.addColorStop(0, "#1d856a");
-        liqGrad.addColorStop(1, "#6df2c0");
+        liqGrad.addColorStop(0, "#0c6e78");
+        liqGrad.addColorStop(1, "#72f6ec");
       } else {
-        liqGrad.addColorStop(0, "#9e621d");
-        liqGrad.addColorStop(1, "#f7c45e");
+        liqGrad.addColorStop(0, "#0a4c6e");
+        liqGrad.addColorStop(1, "#32c4cf");
       }
       ctx.save();
       roundRectPath(ctx, tx + 2, ty + 4, tw - 4, th - 8, 17);
@@ -1985,7 +2033,7 @@
       ctx.fillRect(tx, ty + 4, fillW + this.liquidSlosh * 0.4, th - 8);
 
       // Rising micro-bubbles inside the manometer liquid
-      ctx.fillStyle = "rgba(255, 255, 255, 0.38)";
+      ctx.fillStyle = "rgba(220, 255, 252, 0.48)";
       for (const b of this.bubbles) {
         const bx = tx + b.x * fillW;
         const by = ty + 6 + b.y * (th - 12);
@@ -1997,7 +2045,7 @@
 
       // Meniscus vertical indicator line + needle triangle
       const nx = tx + tw * fillFrac;
-      ctx.fillStyle = "#fff8e0";
+      ctx.fillStyle = "#e6fffe";
       ctx.fillRect(nx - 2, ty - 4, 4, th + 8);
       ctx.beginPath();
       ctx.moveTo(nx, ty - 2);
@@ -2007,18 +2055,18 @@
       ctx.fill();
 
       // Glass specular highlight
-      ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+      ctx.fillStyle = "rgba(208, 255, 251, 0.16)";
       roundRectPath(ctx, tx + 8, ty + 5, tw - 16, 10, 5);
       ctx.fill();
 
-      // Outer brass tube rim
-      ctx.strokeStyle = "#d9ab56";
-      ctx.lineWidth = 2.5;
+      // Outer aqua-teal tube rim
+      ctx.strokeStyle = "#48e2da";
+      ctx.lineWidth = 2.4;
       roundRectPath(ctx, tx, ty, tw, th, 21);
       ctx.stroke();
 
       // Scale ticks (0..100 PSI)
-      ctx.fillStyle = "#d8c49a";
+      ctx.fillStyle = "#8bc8cc";
       ctx.font = "700 11px ui-monospace, Consolas, monospace";
       ctx.textAlign = "center";
       for (let v = 0; v <= 100; v += 25) {
@@ -2030,7 +2078,7 @@
       // Trim Multiplier & Hint Strip
       ctx.textAlign = "left";
       ctx.font = "700 13px 'Trebuchet MS', sans-serif";
-      ctx.fillStyle = this.inTrim ? "#78ffcb" : "#e3d3ae";
+      ctx.fillStyle = this.inTrim ? "#88fff8" : "#9bd4d8";
       ctx.fillText(
         this.inTrim
           ? `● IN TRIM  ·  COMBO ×${this.combo}`
@@ -2045,16 +2093,16 @@
       const dx = gx + gw - 74;
       const dy = gy + 90;
       const dr = 52;
-      ctx.fillStyle = "#f2e7ca";
+      ctx.fillStyle = "#041c2c";
       ctx.beginPath(); ctx.arc(dx, dy, dr, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = "#c9963c";
-      ctx.lineWidth = 6;
+      ctx.strokeStyle = "#35d4ce";
+      ctx.lineWidth = 5;
       ctx.stroke();
 
       // Sweet-spot arc on circular dial
       const startA = Math.PI * 0.75;
       const sweep = Math.PI * 1.5;
-      ctx.strokeStyle = "#2fa87d";
+      ctx.strokeStyle = "#5cf4ea";
       ctx.lineWidth = 7;
       ctx.beginPath();
       ctx.arc(dx, dy, dr - 11, startA + sweep * bStart, startA + sweep * bEnd);
@@ -2062,7 +2110,7 @@
 
       // Needle
       const nAng = startA + sweep * fillFrac;
-      ctx.strokeStyle = "#8c2218";
+      ctx.strokeStyle = this.pressure > 82 || this.pressure < 18 ? "#ff6854" : "#e2fffd";
       ctx.lineWidth = 3;
       ctx.lineCap = "round";
       ctx.beginPath();
@@ -2070,15 +2118,15 @@
       ctx.lineTo(dx + Math.cos(nAng) * (dr - 13), dy + Math.sin(nAng) * (dr - 13));
       ctx.stroke();
 
-      ctx.fillStyle = "#3a2414";
+      ctx.fillStyle = "#35e0d8";
       ctx.beginPath(); ctx.arc(dx, dy, 5, 0, Math.PI * 2); ctx.fill();
 
-      ctx.fillStyle = "#2d1a0d";
+      ctx.fillStyle = "#e2fffd";
       ctx.font = "800 18px ui-monospace, Consolas, monospace";
       ctx.textAlign = "center";
       ctx.fillText(Math.round(this.displayPressure), dx, dy + 28);
       ctx.font = "700 9px 'Trebuchet MS', sans-serif";
-      ctx.fillStyle = "#6e4c2a";
+      ctx.fillStyle = "#76c4c8";
       ctx.fillText("PSI", dx, dy + 39);
     }
 
@@ -2086,135 +2134,129 @@
     // Top Minimal HUD Strip
     // -----------------------------------------------------------------
     drawTopHUD(ctx, pal) {
-      ctx.fillStyle = "rgba(16, 12, 10, 0.74)";
+      ctx.fillStyle = "rgba(3, 18, 30, 0.78)";
       ctx.fillRect(0, 0, W, HUD_H);
-      ctx.fillStyle = "#c8943d";
+      ctx.fillStyle = "#22a8ae";
       ctx.fillRect(0, HUD_H - 2, W, 2);
 
       // Left: Hull Integrity Shields
       ctx.font = "700 12px 'Trebuchet MS', sans-serif";
-      ctx.fillStyle = "#d9c294";
+      ctx.fillStyle = "#8bc8cc";
       ctx.textAlign = "left";
       ctx.fillText("HULL", 24, 24);
       for (let i = 0; i < this.maxHull; i++) {
         const px = 24 + i * 32;
         const intact = i < this.hull;
-        ctx.fillStyle = intact ? "#e5a640" : "rgba(255,255,255,0.14)";
+        ctx.fillStyle = intact ? "#35e0d8" : "rgba(114, 246, 236, 0.12)";
         roundRectPath(ctx, px, 30, 24, 14, 4);
         ctx.fill();
-        ctx.strokeStyle = intact ? "#fff0be" : "rgba(255,255,255,0.22)";
+        ctx.strokeStyle = intact ? "#d8fffc" : "rgba(114, 246, 236, 0.24)";
         ctx.lineWidth = 1.5;
         ctx.stroke();
       }
 
       // Score & Voyage Distance (tabular monospace numbers)
       ctx.font = "700 11px 'Trebuchet MS', sans-serif";
-      ctx.fillStyle = "#c7b286";
+      ctx.fillStyle = "#7cbcc2";
       ctx.fillText("SCORE", 184, 22);
-      ctx.fillText("DISTANCE", 344, 22);
+      ctx.fillText("DEPTH RUN", 344, 22);
       ctx.fillText("BEST", 514, 22);
 
       ctx.font = "800 22px ui-monospace, Consolas, monospace";
-      ctx.fillStyle = "#fff4d8";
+      ctx.fillStyle = "#e8fffd";
       ctx.fillText(Math.floor(this.score).toLocaleString(), 184, 46);
       ctx.fillText(`${Math.floor(this.distance)} NM`, 344, 46);
-      ctx.fillStyle = "#f0c869";
+      ctx.fillStyle = "#72f6ec";
       ctx.fillText(Math.max(this.bestScore, Math.floor(this.score)).toLocaleString(), 514, 46);
 
-      // Center-right: Current Weather Phase & League
+      // Center-right: Current Depth Zone & League
       ctx.textAlign = "right";
       ctx.font = "700 11px 'Trebuchet MS', sans-serif";
-      ctx.fillStyle = "#b5d6dc";
+      ctx.fillStyle = "#96d8dc";
       ctx.fillText(`LEAGUE ${this.league}  ·  ${pal.name}`, 1126, 26);
 
       ctx.font = "700 14px Georgia, serif";
-      ctx.fillStyle = this.inTrim ? "#7affcb" : "#f2d28b";
+      ctx.fillStyle = this.inTrim ? "#88fff8" : "#56d6d2";
       ctx.fillText(`TRIM ×${this.combo}  ·  A/D TRIM`, 1126, 46);
 
-      // Sound & Pause mini brass buttons
+      // Sound & Pause mini aqua-teal buttons
       this.drawMiniIconBtn(ctx, UI.muteBtn, this.sound.muted ? "🔇" : "🔊");
       this.drawMiniIconBtn(ctx, UI.pauseBtn, this.state === STATE.PAUSED ? "▶" : "❚❚");
     }
 
     drawMiniIconBtn(ctx, r, glyph) {
-      ctx.fillStyle = "#332013";
+      ctx.fillStyle = "#082d40";
       roundRectPath(ctx, r.x, r.y, r.w, r.h, 7);
       ctx.fill();
-      ctx.strokeStyle = "#c9963e";
+      ctx.strokeStyle = "#35d4ce";
       ctx.lineWidth = 1.8;
       ctx.stroke();
       ctx.textAlign = "center";
-      ctx.fillStyle = "#f6e5be";
+      ctx.fillStyle = "#e2fffd";
       ctx.font = "700 16px 'Segoe UI Symbol', 'Trebuchet MS', sans-serif";
       ctx.fillText(glyph, r.x + r.w / 2, r.y + 23);
     }
 
     // -----------------------------------------------------------------
-    // Clean Diegetic Overlays (Title / Pause / Game Over)
+    // Underwater Frosted Overlays (Title / Pause / Game Over)
     // -----------------------------------------------------------------
     drawTitleOverlay(ctx) {
-      ctx.fillStyle = "rgba(8, 18, 26, 0.34)";
+      ctx.fillStyle = "rgba(2, 12, 22, 0.34)";
       ctx.fillRect(0, HUD_H, W, DECK_Y - HUD_H);
 
-      // Brass nameplate card
       const cx = W / 2;
-      const cw = 680;
-      const ch = 310;
+      const cw = 640;
+      const ch = 264;
       const cx0 = cx - cw / 2;
-      const cy0 = 152;
+      const cy0 = 196;
 
-      ctx.fillStyle = "rgba(24, 15, 10, 0.86)";
+      ctx.fillStyle = "rgba(4, 24, 38, 0.84)";
       roundRectPath(ctx, cx0, cy0, cw, ch, 20);
       ctx.fill();
-      ctx.strokeStyle = "#e0b158";
-      ctx.lineWidth = 3.5;
-      ctx.stroke();
-
-      ctx.textAlign = "center";
-      ctx.font = "800 50px Georgia, serif";
-      ctx.fillStyle = "#fae2a0";
-      ctx.fillText("GALLEON MANOMETER", cx, cy0 + 82);
-
-      ctx.font = "700 18px 'Trebuchet MS', sans-serif";
-      ctx.fillStyle = "#d9ecf0";
-      ctx.fillText("Balance boiler steam pressure in the green trim band across shifting seas.", cx, cy0 + 124);
-
-      ctx.font = "700 15px ui-monospace, Consolas, monospace";
-      ctx.fillStyle = "#f0c97a";
-      ctx.fillText("W / ↑ / SPACE : PUMP    ·    S / ↓ : VENT    ·    A / D : TRIM    ·    E : RELIEF", cx, cy0 + 168);
-
-      ctx.font = "700 14px 'Trebuchet MS', sans-serif";
-      ctx.fillStyle = "#98e8cc";
-      ctx.fillText("High pressure lifts you over mines · Low pressure ducks under sky squalls", cx, cy0 + 200);
-
-      // Start button
-      this.drawOverlayBtn(ctx, UI.startBtn, "LAUNCH VOYAGE", "#e3a43b", "#8a5216");
-    }
-
-    drawPauseOverlay(ctx) {
-      ctx.fillStyle = "rgba(6, 12, 18, 0.56)";
-      ctx.fillRect(0, 0, W, H);
-
-      const cw = 420;
-      const ch = 264;
-      ctx.fillStyle = "rgba(26, 16, 10, 0.94)";
-      roundRectPath(ctx, W / 2 - cw / 2, 224, cw, ch, 18);
-      ctx.fill();
-      ctx.strokeStyle = "#e0b158";
+      ctx.strokeStyle = "#3ee8e0";
       ctx.lineWidth = 3;
       ctx.stroke();
 
       ctx.textAlign = "center";
       ctx.font = "800 38px Georgia, serif";
-      ctx.fillStyle = "#fae2a0";
-      ctx.fillText("VOYAGE PAUSED", W / 2, 286);
+      ctx.fillStyle = "#d4fffb";
+      ctx.fillText("READY TO DIVE", cx, cy0 + 68);
 
-      this.drawOverlayBtn(ctx, UI.resumeBtn, "RESUME", "#3db58e", "#195c47");
-      this.drawOverlayBtn(ctx, UI.restartBtn, "RESTART VOYAGE", "#8d5824", "#4f2e10");
+      ctx.font = "700 16px 'Trebuchet MS', sans-serif";
+      ctx.fillStyle = "#96dce0";
+      ctx.fillText("Navigate the sunken galleon trench by balancing steam PSI inside the aqua trim band.", cx, cy0 + 108);
+
+      ctx.font = "700 14px ui-monospace, Consolas, monospace";
+      ctx.fillStyle = "#72f6ec";
+      ctx.fillText("HIGH PSI: RISE OVER MINES   ·   LOW PSI: DUCK UNDER JELLYFISH", cx, cy0 + 144);
+
+      this.drawOverlayBtn(ctx, UI.startBtn, "LAUNCH EXPEDITION", "#1fb0b5", "#094858");
+    }
+
+    drawPauseOverlay(ctx) {
+      ctx.fillStyle = "rgba(2, 10, 18, 0.58)";
+      ctx.fillRect(0, 0, W, H);
+
+      const cw = 420;
+      const ch = 264;
+      ctx.fillStyle = "rgba(4, 24, 38, 0.94)";
+      roundRectPath(ctx, W / 2 - cw / 2, 224, cw, ch, 18);
+      ctx.fill();
+      ctx.strokeStyle = "#3ee8e0";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.font = "800 36px Georgia, serif";
+      ctx.fillStyle = "#d4fffb";
+      ctx.fillText("EXPEDITION PAUSED", W / 2, 286);
+
+      this.drawOverlayBtn(ctx, UI.resumeBtn, "RESUME", "#22b8b2", "#0a4e5c");
+      this.drawOverlayBtn(ctx, UI.restartBtn, "RESTART DIVE", "#156a82", "#083044");
     }
 
     drawGameOverOverlay(ctx) {
-      ctx.fillStyle = "rgba(8, 12, 18, 0.6)";
+      ctx.fillStyle = "rgba(2, 10, 18, 0.62)";
       ctx.fillRect(0, HUD_H, W, DECK_Y - HUD_H);
 
       const cw = 560;
@@ -2222,22 +2264,22 @@
       const x0 = W / 2 - cw / 2;
       const y0 = 136;
 
-      ctx.fillStyle = "rgba(24, 15, 10, 0.94)";
+      ctx.fillStyle = "rgba(4, 24, 38, 0.94)";
       roundRectPath(ctx, x0, y0, cw, ch, 20);
       ctx.fill();
-      ctx.strokeStyle = this.newRecord ? "#7affcb" : "#e0b158";
-      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = this.newRecord ? "#72f6ec" : "#2ebcb8";
+      ctx.lineWidth = 3.2;
       ctx.stroke();
 
       ctx.textAlign = "center";
-      ctx.font = "800 40px Georgia, serif";
-      ctx.fillStyle = "#ffb196";
-      ctx.fillText("VOYAGE ENDED", W / 2, y0 + 62);
+      ctx.font = "800 38px Georgia, serif";
+      ctx.fillStyle = "#9efbf4";
+      ctx.fillText("EXPEDITION ENDED", W / 2, y0 + 62);
 
       if (this.newRecord) {
         ctx.font = "800 14px 'Trebuchet MS', sans-serif";
-        ctx.fillStyle = "#7affcb";
-        ctx.fillText("★ NEW CAPTAIN'S RECORD! ★", W / 2, y0 + 90);
+        ctx.fillStyle = "#72f6ec";
+        ctx.fillText("★ NEW ABYSSAL RECORD! ★", W / 2, y0 + 90);
       }
 
       const trimPct = this.runTime > 0 ? Math.round((this.trimTotalTime / this.runTime) * 100) : 0;
@@ -2254,33 +2296,33 @@
         const r = Math.floor(i / 2);
         const sx = W / 2 + (col === 0 ? -125 : 125);
         const sy = y0 + 138 + r * 72;
-        ctx.fillStyle = "#c9b386";
+        ctx.fillStyle = "#7ebec4";
         ctx.fillText(row[0], sx, sy);
         ctx.font = "800 26px ui-monospace, Consolas, monospace";
-        ctx.fillStyle = "#fff2cf";
+        ctx.fillStyle = "#e8fffd";
         ctx.fillText(row[1], sx, sy + 30);
         ctx.font = "700 13px 'Trebuchet MS', sans-serif";
       });
 
-      this.drawOverlayBtn(ctx, UI.retryBtn, "SET SAIL AGAIN", "#e3a43b", "#8a5216");
+      this.drawOverlayBtn(ctx, UI.retryBtn, "DIVE AGAIN", "#1fb0b5", "#094858");
     }
 
     drawOverlayBtn(ctx, r, label, topCol, botCol) {
       const hover = hitRect(this.pointer.x, this.pointer.y, r);
       const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
-      g.addColorStop(0, hover ? "#ffe296" : topCol);
-      g.addColorStop(1, botCol);
+      g.addColorStop(0, hover ? "#9efbf4" : topCol);
+      g.addColorStop(1, hover ? "#178490" : botCol);
       ctx.fillStyle = g;
       roundRectPath(ctx, r.x, r.y, r.w, r.h, 12);
       ctx.fill();
-      ctx.strokeStyle = hover ? "#ffffff" : "#f5d78e";
-      ctx.lineWidth = 2.8;
+      ctx.strokeStyle = hover ? "#ffffff" : "#72f6ec";
+      ctx.lineWidth = 2.6;
       ctx.stroke();
 
       ctx.textAlign = "center";
-      ctx.fillStyle = hover ? "#2b1608" : "#fff7e2";
-      ctx.font = "800 21px Georgia, serif";
-      ctx.fillText(label, r.x + r.w / 2, r.y + r.h / 2 + 8);
+      ctx.fillStyle = hover ? "#04202b" : "#ebfffd";
+      ctx.font = "800 20px Georgia, serif";
+      ctx.fillText(label, r.x + r.w / 2, r.y + r.h / 2 + 7);
     }
   }
 
